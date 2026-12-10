@@ -1,0 +1,584 @@
+/*
+ * 野火“指南者” STM32F103VET6
+ *   K1 / K2 两个独立开关：
+ *     按一次 K1 -> 七彩灯开始逐个循环；再按一次 K1 -> 七彩灯熄灭
+ *     按一次 K2 -> 蜂鸣器持续鸣叫；   再按一次 K2 -> 蜂鸣器静音
+ *   两路状态互不影响，可任意组合。默认上电：灯灭、蜂鸣器静音。
+ *
+ * 编译宏：
+ *   BEEP_HW_TEST  定义后：上电即持续鸣叫 + 彩灯循环（硬件自检固件），
+ *                 不定义：严格按 K1/K2 开关控制。
+ *
+ * 原理图依据：
+ *   [第2页 按键] KEY1 -> PA0 （R7 1K 串联，R4 4.7K 下拉，C6 104 消抖）
+ *               KEY2 -> PC13（R11 1K 串联，R5 4.7K 下拉，C14 104 消抖）
+ *               两只按键另一端都接 3V3，接法完全对称，按下为高电平。
+ *               本版仍使用“极性自适应”检测：上电采样到的电平记为 idle，
+ *               只要稳定电平偏离 idle 就算按下，因此高有效/低有效都能工作，
+ *               不再依赖人工判断极性；GPIO 一律配成浮空输入，由外部 4.7K
+ *               唯一决定电平，避免内部上下拉与外部电阻冲突。
+ *
+ *   [第2页 LED] RGBLED_5MM 共阳极接 3V3：
+ *               PB5 -> 470R -> LED_R (TIM3_CH2，需 TIM3 部分重映射)
+ *               PB0 -> 330R -> LED_G (TIM3_CH3)
+ *               PB1 -> 100R -> LED_B (TIM3_CH4)
+ *               => 低电平点亮；用 CCxP=1 硬件反相，CCR 直接等于亮度。
+ *
+ *   [第3页 蜂鸣] BEEP 网络 = PA8，经 R19(1K) 到 Q4 基极，R12(10K) 下拉；
+ *               Q4 = NPN（发射极接地，集电极接蜂鸣器下端），
+ *               蜂鸣器上端接 3V3，D6(IN4148) 续流二极管并联在两端。
+ *               => PA8 高电平时 Q4 导通；带续流二极管说明是
+ *                  无源电磁式蜂鸣器，直流电平不持续发声，必须方波驱动。
+ *
+ * 蜂鸣器驱动（本次修复重点）：
+ *   1) 旧版用 1kHz 方波，偏离无源蜂鸣器共振点，声音很小；
+ *      本版 SysTick 0.25ms 翻转一次 -> 2kHz 方波，音量明显更大。
+ *   2) 旧版 K2 打开后播放 SOS 断续节奏（首声仅 120ms，还有 480/1320ms
+ *      长间隔），容易被听成“没响”；本版 K2 打开后持续鸣叫直到再次按下。
+ *   3) 静音期间 PA8 恒低；响期间每 0.25ms 在 ISR 中翻转 BSRR/BRR。
+ *
+ * 时钟：HSE 8MHz 经 PLL 倍频到 72MHz；SysTick 0.25ms 中断，
+ *       每 4 次中断合成 1ms 时基 g_ms。
+ * 注意：Cortex-M3 没有 UDIV/SDIV 硬件除法指令，本文件禁止任何 "/" 与 "%" 运算。
+ */
+
+#include <stdint.h>
+#include <stddef.h>
+
+/* ---------------- 寄存器类型定义（不依赖 CMSIS/标准库） ---------------- */
+
+typedef struct
+{
+    volatile uint32_t CR;          /* 0x00 */
+    volatile uint32_t CFGR;        /* 0x04 */
+    volatile uint32_t CIR;         /* 0x08 */
+    volatile uint32_t APB2RSTR;    /* 0x0C */
+    volatile uint32_t APB1RSTR;    /* 0x10 */
+    volatile uint32_t AHBENR;      /* 0x14 */
+    volatile uint32_t APB2ENR;     /* 0x18 */
+    volatile uint32_t APB1ENR;     /* 0x1C */
+    volatile uint32_t BDCR;        /* 0x20 */
+    volatile uint32_t CSR;         /* 0x24 */
+} RCC_TypeDef;
+
+typedef struct
+{
+    volatile uint32_t CRL;         /* 0x00 */
+    volatile uint32_t CRH;         /* 0x04 */
+    volatile uint32_t IDR;         /* 0x08 */
+    volatile uint32_t ODR;         /* 0x0C */
+    volatile uint32_t BSRR;        /* 0x10 */
+    volatile uint32_t BRR;         /* 0x14 */
+    volatile uint32_t LCKR;        /* 0x18 */
+} GPIO_TypeDef;
+
+typedef struct
+{
+    volatile uint32_t EVCR;        /* 0x00 */
+    volatile uint32_t MAPR;        /* 0x04 */
+    volatile uint32_t EXTICR1;     /* 0x08 */
+    volatile uint32_t EXTICR2;     /* 0x0C */
+    volatile uint32_t EXTICR3;     /* 0x10 */
+    volatile uint32_t EXTICR4;     /* 0x14 */
+} AFIO_TypeDef;
+
+typedef struct
+{
+    volatile uint32_t ACR;         /* 0x00 */
+    volatile uint32_t KEY0;        /* 0x04 */
+    volatile uint32_t KEY1;        /* 0x08 */
+    volatile uint32_t SR;          /* 0x0C */
+} FLASH_TypeDef;
+
+typedef struct
+{
+    volatile uint32_t CTRL;        /* 0x00 */
+    volatile uint32_t LOAD;        /* 0x04 */
+    volatile uint32_t VAL;         /* 0x08 */
+    volatile uint32_t CALIB;       /* 0x0C */
+} SysTick_TypeDef;
+
+typedef struct
+{
+    volatile uint32_t CR1;         /* 0x00 */
+    volatile uint32_t CR2;         /* 0x04 */
+    volatile uint32_t SMCR;        /* 0x08 */
+    volatile uint32_t DIER;        /* 0x0C */
+    volatile uint32_t SR;          /* 0x10 */
+    volatile uint32_t EGR;         /* 0x14 */
+    volatile uint32_t CCMR1;       /* 0x18 */
+    volatile uint32_t CCMR2;       /* 0x1C */
+    volatile uint32_t CCER;        /* 0x20 */
+    volatile uint32_t CNT;         /* 0x24 */
+    volatile uint32_t PSC;         /* 0x28 */
+    volatile uint32_t ARR;         /* 0x2C */
+    volatile uint32_t RCR;         /* 0x30 */
+    volatile uint32_t CCR1;        /* 0x34 */
+    volatile uint32_t CCR2;        /* 0x38 */
+    volatile uint32_t CCR3;        /* 0x3C */
+    volatile uint32_t CCR4;        /* 0x40 */
+} TIM_TypeDef;
+
+#define RCC_BASE        ((uint32_t)0x40021000UL)
+#define AFIO_BASE       ((uint32_t)0x40010000UL)
+#define GPIOA_BASE      ((uint32_t)0x40010800UL)
+#define GPIOB_BASE      ((uint32_t)0x40010C00UL)
+#define GPIOC_BASE      ((uint32_t)0x40011000UL)
+#define FLASH_BASE      ((uint32_t)0x40022000UL)
+#define TIM3_BASE       ((uint32_t)0x40000400UL)
+#define SYSTICK_BASE    ((uint32_t)0xE000E010UL)
+
+#define RCC             ((RCC_TypeDef *)RCC_BASE)
+#define AFIO            ((AFIO_TypeDef *)AFIO_BASE)
+#define GPIOA           ((GPIO_TypeDef *)GPIOA_BASE)
+#define GPIOB           ((GPIO_TypeDef *)GPIOB_BASE)
+#define GPIOC           ((GPIO_TypeDef *)GPIOC_BASE)
+#define FLASH           ((FLASH_TypeDef *)FLASH_BASE)
+#define TIM3            ((TIM_TypeDef *)TIM3_BASE)
+#define SYSTICK         ((SysTick_TypeDef *)SYSTICK_BASE)
+
+/* 编译期寄存器偏移检查 */
+typedef char rcc_apb2enr_check[(offsetof(RCC_TypeDef, APB2ENR) == 0x18UL) ? 1 : -1];
+typedef char rcc_apb1enr_check[(offsetof(RCC_TypeDef, APB1ENR) == 0x1CUL) ? 1 : -1];
+typedef char afio_mapr_check[(offsetof(AFIO_TypeDef, MAPR) == 0x04UL) ? 1 : -1];
+typedef char gpio_crl_check[(offsetof(GPIO_TypeDef, CRL) == 0x00UL) ? 1 : -1];
+typedef char gpio_crh_check[(offsetof(GPIO_TypeDef, CRH) == 0x04UL) ? 1 : -1];
+typedef char gpio_idr_check[(offsetof(GPIO_TypeDef, IDR) == 0x08UL) ? 1 : -1];
+typedef char tim3_ccr2_check[(offsetof(TIM_TypeDef, CCR2) == 0x38UL) ? 1 : -1];
+typedef char tim3_ccr3_check[(offsetof(TIM_TypeDef, CCR3) == 0x3CUL) ? 1 : -1];
+typedef char tim3_ccr4_check[(offsetof(TIM_TypeDef, CCR4) == 0x40UL) ? 1 : -1];
+
+/* RCC 位定义 */
+#define AFIO_EN         ((uint32_t)(1UL << 0))
+#define GPIOA_EN        ((uint32_t)(1UL << 2))
+#define GPIOB_EN        ((uint32_t)(1UL << 3))
+#define GPIOC_EN        ((uint32_t)(1UL << 4))
+#define TIM3_EN         ((uint32_t)(1UL << 1))
+#define TIM3_PARTIAL_REMAP ((uint32_t)(2UL << 10))
+
+#define HSE_START       ((uint32_t)(1UL << 16))
+#define HSE_READY       ((uint32_t)(1UL << 17))
+#define PLL_START       ((uint32_t)(1UL << 24))
+#define PLL_READY       ((uint32_t)(1UL << 25))
+#define PLLSRC_HSE      ((uint32_t)(1UL << 16))
+#define PLLMUL_X9       ((uint32_t)(7UL << 18))
+#define PLL_AS_SYSCLK   ((uint32_t)(2UL << 0))
+#define PLL_SYSCLK_RDY  ((uint32_t)(2UL << 2))
+#define APB1_DIV2       ((uint32_t)(4UL << 8))
+
+#define FLASH_LATENCY_2 ((uint32_t)(2UL << 0))
+#define FLASH_PRFTBE    ((uint32_t)(1UL << 4))
+
+/* SysTick：0.25ms 中断一次；4 次合成 1ms；翻转 PA8 得 2kHz 方波 */
+#define SYSTICK_ENABLE  ((uint32_t)(1UL << 0))
+#define SYSTICK_TICKINT ((uint32_t)(1UL << 1))
+#define SYSTICK_CLKSRC  ((uint32_t)(1UL << 2))
+#define SYSTICK_RELOAD  ((uint32_t)(18000UL - 1UL))
+
+/* GPIO 引脚 */
+#define KEY1_PIN        ((uint32_t)(1UL << 0))    /* PA0  / K1 */
+#define KEY2_PIN        ((uint32_t)(1UL << 13))   /* PC13 / K2 */
+#define BEEP_PIN        ((uint32_t)(1UL << 8))    /* PA8       */
+#define LED_R_PIN       ((uint32_t)(1UL << 5))    /* PB5 / TIM3_CH2 */
+#define LED_G_PIN       ((uint32_t)(1UL << 0))    /* PB0 / TIM3_CH3 */
+#define LED_B_PIN       ((uint32_t)(1UL << 1))    /* PB1 / TIM3_CH4 */
+
+#define PWM_PERIOD      ((uint32_t)256UL)        /* ARR = 255 */
+
+/* 时序 */
+#define COLOR_HOLD_MS   ((uint32_t)600UL)
+#define COLOR_OFF_MS    ((uint32_t)300UL)
+#define DEBOUNCE_MS     ((uint32_t)20UL)
+#define RAINBOW_COLORS  ((uint32_t)7UL)
+#define RGB_STEPS       ((uint32_t)8UL)          /* 7 色 + 1 次全灭 */
+
+/* 七色：红、橙、黄、绿、青、蓝、紫 */
+static const uint8_t rainbow[RAINBOW_COLORS][3] =
+{
+    { 255u,   0u,   0u },   /* 红 */
+    { 255u, 128u,   0u },   /* 橙 */
+    { 255u, 255u,   0u },   /* 黄 */
+    {   0u, 255u,   0u },   /* 绿 */
+    {   0u, 255u, 255u },   /* 青 */
+    {   0u,   0u, 255u },   /* 蓝 */
+    { 128u,   0u, 255u }    /* 紫 */
+};
+
+/* ---------------- 全局状态 ---------------- */
+
+static volatile uint32_t g_ms;           /* 1ms 毫秒计数 */
+static volatile uint8_t  g_quarter;      /* 0.25ms 相位，0..3 */
+static volatile uint8_t  g_beep_wave;    /* 1 = PA8 正在输出方波 */
+static volatile uint8_t  g_wave_level;   /* 当前 PA8 电平 */
+
+/* K1 控制的七彩灯状态 */
+static uint8_t  g_rgb_on;
+static uint32_t g_rgb_step;
+static uint32_t g_rgb_t0;
+static uint32_t g_rgb_hold;
+
+/* K2 控制的蜂鸣器状态 */
+static uint8_t  g_beep_on;
+
+typedef struct
+{
+    uint8_t  idle;           /* 上电采样到的“未按下”电平 */
+    uint8_t  stable;         /* 当前稳定电平 */
+    uint8_t  raw_last;
+    uint8_t  armed;          /* 1 = 允许下一次按下触发 */
+    uint8_t  initialized;
+    uint32_t change_ms;
+} KeyEdge;
+
+static KeyEdge g_key1;
+static KeyEdge g_key2;
+
+/* ---------------- SysTick 0.25ms 中断 ----------------
+ * 覆盖 startup 里的 WEAK SysTick_Handler。
+ * 每 4 次中断合成 1ms；同时在“响”期间翻转 PA8 产生 2kHz 方波。
+ */
+void SysTick_Handler(void)
+{
+    uint8_t q = (uint8_t)(g_quarter + 1u);
+
+    if (q >= 4u)
+    {
+        q = 0u;
+        g_ms++;
+    }
+    g_quarter = q;
+
+    if (g_beep_wave != 0u)
+    {
+        g_wave_level = (uint8_t)(g_wave_level == 0u);
+        if (g_wave_level != 0u)
+        {
+            GPIOA->BSRR = BEEP_PIN;      /* PA8 = 1 */
+        }
+        else
+        {
+            GPIOA->BRR = BEEP_PIN;       /* PA8 = 0 */
+        }
+    }
+    else
+    {
+        /* 静音期间每个 tick 都强制拉低，消除与主循环写 BSRR 的竞态 */
+        GPIOA->BRR = BEEP_PIN;
+    }
+
+    (void)SYSTICK->CTRL;                /* 读 CTRL 清 COUNTFLAG */
+}
+
+static void systick_init_ms(void)
+{
+    g_ms = 0UL;
+    g_quarter = 0u;
+    g_beep_wave = 0u;
+    g_wave_level = 0u;
+
+    SYSTICK->LOAD = SYSTICK_RELOAD;
+    SYSTICK->VAL = 0UL;
+    SYSTICK->CTRL = SYSTICK_CLKSRC | SYSTICK_TICKINT | SYSTICK_ENABLE;
+}
+
+/* ---------------- 底层输出 ---------------- */
+
+static void beep_set(uint8_t on)
+{
+    if (on != 0u)
+    {
+        GPIOA->BSRR = BEEP_PIN;          /* 立刻给高电平 */
+        g_wave_level = 1u;
+        g_beep_wave = 1u;               /* ISR 每 0.25ms 翻转 -> 2kHz 方波 */
+    }
+    else
+    {
+        g_beep_wave = 0u;
+        GPIOA->BRR = BEEP_PIN;           /* 恒低静音 */
+    }
+}
+
+/*
+ * 共阳极 + CCxP=1（输出极性取反）：
+ *   CCR 直接等于亮度（0..255）；CCR = 0 输出恒高，LED 完全熄灭；
+ *   CCR = 255 最亮。不使用任何除法，避免 Cortex-M3 上 UDIV 导致 HardFault。
+ */
+static void set_rgb(uint8_t red, uint8_t green, uint8_t blue)
+{
+    TIM3->CCR2 = (uint32_t)red;          /* PB5 / TIM3_CH2 */
+    TIM3->CCR3 = (uint32_t)green;        /* PB0 / TIM3_CH3 */
+    TIM3->CCR4 = (uint32_t)blue;         /* PB1 / TIM3_CH4 */
+}
+
+/* ---------------- 两个独立开关 ---------------- */
+
+static void toggle_rgb(void)
+{
+    g_rgb_on = (uint8_t)(g_rgb_on == 0u);
+
+    if (g_rgb_on != 0u)
+    {
+        g_rgb_step = 0UL;
+        g_rgb_t0 = g_ms;
+        g_rgb_hold = COLOR_HOLD_MS;
+        set_rgb(rainbow[0][0], rainbow[0][1], rainbow[0][2]);
+    }
+    else
+    {
+        set_rgb(0u, 0u, 0u);            /* 立刻全灭 */
+    }
+}
+
+static void toggle_beep(void)
+{
+    g_beep_on = (uint8_t)(g_beep_on == 0u);
+    beep_set(g_beep_on);                /* 开 = 持续 2kHz 方波；关 = 恒低 */
+}
+
+/*
+ * 极性自适应按键检测：
+ *   - 上电第一次采样记为 idle（未按下电平），不产生事件；
+ *   - 电平稳定 20ms 后，只要偏离 idle 就算“按下”，只触发一次；
+ *   - 电平回到 idle 视为“松开”，重新允许触发。
+ *   因此高有效、低有效按键都能正确工作；按住不放不会重复切换。
+ */
+static uint8_t key_press_event(KeyEdge *k, uint8_t raw, uint32_t now)
+{
+    uint8_t event = 0u;
+
+    if (k->initialized == 0u)
+    {
+        k->initialized = 1u;
+        k->idle = raw;
+        k->stable = raw;
+        k->raw_last = raw;
+        k->armed = 1u;
+        k->change_ms = now;
+        return 0u;
+    }
+
+    if (raw != k->raw_last)
+    {
+        k->raw_last = raw;
+        k->change_ms = now;
+    }
+
+    if (((uint32_t)(now - k->change_ms) >= DEBOUNCE_MS) && (raw != k->stable))
+    {
+        k->stable = raw;
+        if (raw != k->idle)
+        {
+            if (k->armed != 0u)
+            {
+                k->armed = 0u;
+                event = 1u;
+            }
+        }
+        else
+        {
+            k->armed = 1u;
+        }
+    }
+    return event;
+}
+
+/* ---------------- 七彩灯任务（非阻塞） ---------------- */
+
+static void rgb_task(uint32_t now)
+{
+    if (g_rgb_on == 0u)
+    {
+        return;
+    }
+
+    if ((uint32_t)(now - g_rgb_t0) < g_rgb_hold)
+    {
+        return;
+    }
+
+    g_rgb_t0 = now;
+    g_rgb_step++;
+    if (g_rgb_step >= RGB_STEPS)
+    {
+        g_rgb_step = 0UL;
+    }
+
+    if (g_rgb_step < RAINBOW_COLORS)
+    {
+        set_rgb(rainbow[g_rgb_step][0],
+                rainbow[g_rgb_step][1],
+                rainbow[g_rgb_step][2]);
+        g_rgb_hold = COLOR_HOLD_MS;
+    }
+    else
+    {
+        set_rgb(0u, 0u, 0u);
+        g_rgb_hold = COLOR_OFF_MS;
+    }
+}
+
+/* ---------------- 硬件初始化 ---------------- */
+
+static void gpio_init(void)
+{
+    RCC->APB2ENR |= AFIO_EN | GPIOA_EN | GPIOB_EN | GPIOC_EN;
+
+    /* PA8 蜂鸣器：通用推挽输出 2MHz，初值低（不响）。PA8 在 CRH[3:0] */
+    GPIOA->CRH &= ~((uint32_t)0xFUL);
+    GPIOA->CRH |=  ((uint32_t)0x2UL);
+    GPIOA->BRR = BEEP_PIN;
+
+    /* PA0 / K1：输入浮空（CNF=01, MODE=00 = 0x4），PA0 在 CRL[3:0]。
+     * 不写 ODR，电平完全由板上 4.7K 电阻决定，兼容上拉/下拉两种接法。 */
+    GPIOA->CRL &= ~((uint32_t)0xFUL);
+    GPIOA->CRL |=  ((uint32_t)0x4UL);
+
+    /* PC13 / K2：输入浮空，PC13 在 CRH[23:20]，同上 */
+    GPIOC->CRH &= ~((uint32_t)0xFUL << 20);
+    GPIOC->CRH |=  ((uint32_t)0x4UL << 20);
+
+    /* RGB 三脚：先置高（熄灭）再切成普通推挽输出，避免上电闪亮 */
+    GPIOB->BSRR = LED_R_PIN | LED_G_PIN | LED_B_PIN;
+    GPIOB->CRL &= ~(((uint32_t)0xFUL << 0) |
+                    ((uint32_t)0xFUL << 4) |
+                    ((uint32_t)0xFUL << 20));
+    GPIOB->CRL |=  (((uint32_t)0x2UL << 0) |
+                    ((uint32_t)0x2UL << 4) |
+                    ((uint32_t)0x2UL << 20));
+}
+
+static void tim3_pwm_init(void)
+{
+    RCC->APB2ENR |= AFIO_EN;
+    RCC->APB1ENR |= TIM3_EN;
+
+    /* PB5 作为 TIM3_CH2 必须使用 TIM3 部分重映射：TIM3_REMAP = 10 */
+    AFIO->MAPR &= ~((uint32_t)(0x3UL << 10));
+    AFIO->MAPR |= TIM3_PARTIAL_REMAP;
+
+    TIM3->PSC = 0UL;
+    TIM3->ARR = PWM_PERIOD - 1UL;
+
+    TIM3->CCR2 = 0UL;
+    TIM3->CCR3 = 0UL;
+    TIM3->CCR4 = 0UL;
+
+    /* CH2 在 CCMR1，CH3/CH4 在 CCMR2（写错寄存器会导致对应颜色永不亮） */
+    TIM3->CCMR1 = ((uint32_t)6UL << 12) | ((uint32_t)1UL << 11);
+    TIM3->CCMR2 = ((uint32_t)6UL << 12) | ((uint32_t)1UL << 11) |
+                  ((uint32_t)6UL << 4)  | ((uint32_t)1UL << 3);
+
+    /* 使能 CH2/CH3/CH4，输出极性低有效（CCxP=1），适配共阳极 LED */
+    TIM3->CCER = ((uint32_t)1UL << 4)  | ((uint32_t)1UL << 5)  |
+                 ((uint32_t)1UL << 8)  | ((uint32_t)1UL << 9)  |
+                 ((uint32_t)1UL << 12) | ((uint32_t)1UL << 13);
+
+    TIM3->EGR = 1UL;
+    TIM3->CR1 = ((uint32_t)1UL << 7) |
+                ((uint32_t)1UL << 0);
+}
+
+static void rgb_gpio_to_af(void)
+{
+    GPIOB->CRL &= ~(((uint32_t)0xFUL << 0) |
+                    ((uint32_t)0xFUL << 4) |
+                    ((uint32_t)0xFUL << 20));
+    GPIOB->CRL |=  (((uint32_t)0xBUL << 0) |
+                    ((uint32_t)0xBUL << 4) |
+                    ((uint32_t)0xBUL << 20));
+}
+
+/* ---------------- 系统时钟 72MHz ---------------- */
+
+void SystemInit(void)
+{
+    uint32_t timeout;
+
+    FLASH->ACR = (FLASH->ACR & ~((uint32_t)0x7UL)) | FLASH_LATENCY_2 | FLASH_PRFTBE;
+
+    RCC->CR |= HSE_START;
+    timeout = 0UL;
+    while ((RCC->CR & HSE_READY) == 0UL)
+    {
+        timeout++;
+        if (timeout > 2000000UL)
+        {
+            break;
+        }
+    }
+
+    RCC->CFGR &= ~((uint32_t)(0xFUL << 18));
+    RCC->CFGR |= PLLSRC_HSE | PLLMUL_X9;
+
+    RCC->CFGR &= ~((uint32_t)(0x7UL << 8));
+    RCC->CFGR |= APB1_DIV2;
+
+    RCC->CR |= PLL_START;
+    timeout = 0UL;
+    while ((RCC->CR & PLL_READY) == 0UL)
+    {
+        timeout++;
+        if (timeout > 2000000UL)
+        {
+            break;
+        }
+    }
+
+    RCC->CFGR &= ~((uint32_t)0x3UL);
+    RCC->CFGR |= PLL_AS_SYSCLK;
+    while ((RCC->CFGR & ((uint32_t)0xCUL)) != PLL_SYSCLK_RDY)
+    {
+        /* 等待 PLL 成为系统时钟 */
+    }
+}
+
+/* ---------------- 主循环 ---------------- */
+
+int main(void)
+{
+    uint32_t now;
+
+    systick_init_ms();
+
+    gpio_init();
+    tim3_pwm_init();
+    rgb_gpio_to_af();
+
+    g_rgb_step = 0UL;
+    g_rgb_t0 = g_ms;
+    g_rgb_hold = COLOR_HOLD_MS;
+
+#ifdef BEEP_HW_TEST
+    /* 硬件自检固件：上电即持续鸣叫 + 彩灯循环，用来判断蜂鸣器通路是否正常 */
+    g_rgb_on = 1u;
+    g_beep_on = 1u;
+    set_rgb(rainbow[0][0], rainbow[0][1], rainbow[0][2]);
+    beep_set(1u);
+#else
+    /* 正常固件：上电默认全关，按一次 K1/K2 才打开 */
+    g_rgb_on = 0u;
+    g_beep_on = 0u;
+    set_rgb(0u, 0u, 0u);
+    beep_set(0u);
+#endif
+
+    while (1)
+    {
+        now = g_ms;
+
+        /* K1 -> PA0，K2 -> PC13；极性由 key_press_event 自适应 */
+        if (key_press_event(&g_key1,
+                (uint8_t)((GPIOA->IDR & KEY1_PIN) != 0UL ? 1u : 0u), now) != 0u)
+        {
+            toggle_rgb();
+        }
+
+        if (key_press_event(&g_key2,
+                (uint8_t)((GPIOC->IDR & KEY2_PIN) != 0UL ? 1u : 0u), now) != 0u)
+        {
+            toggle_beep();
+        }
+
+        rgb_task(now);
+    }
+}
