@@ -1,15 +1,26 @@
 /*
- * 野火“指南者” STM32F103VET6 —— 外部中断（EXTI）按键控制
+ * 野火“指南者” STM32F103VET6 —— K1 七彩灯 + K2 蜂鸣器 + 串口中断回响
  *
  * 功能（K1 与 K2 是两个互不干扰的独立开关，上电默认全关）：
  *   按一次 K1 -> 七色彩虹灯开始逐个循环；再按一次 K1 -> 灯全灭
  *   按一次 K2 -> 蜂鸣器持续鸣叫；        再按一次 K2 -> 静音
+ *   串口回响（Echo，本版重点）：USART1 用【接收中断 RXNE + 发送中断 TXE】
+ *     加环形缓冲实现，野火多功能调试助手发任意字符/字符串/任意字节，
+ *     板子原样回发回来（发什么回什么），接收区不插入任何其它内容。
+ *     全中断驱动：主循环不轮询 TXE、不解析命令、不自动打印，
+ *     发送由 TXE 中断从缓冲里逐字节搬，保证纯粹的 1:1 回响。
+ *   串口参数：115200 8N1，仅上电打印一行 READY 提示用于确认链路。
  *
  * 核心：按键不由主循环轮询，而是用 EXTI 外部中断的上升沿捕获：
  *   K1 = PA0  -> EXTI0      -> EXTI0_IRQHandler     (IRQ 6)
  *   K2 = PC13 -> EXTI13     -> EXTI15_10_IRQHandler (IRQ 40，共享中断)
  *   ISR 只做“清挂起 + 60ms 消抖判定 + 置请求标志”，
  *   实际的开关切换与七彩灯推进放主循环，保证中断服务足够短。
+ *   串口用 USART1 中断（IRQ 37）：RXNE 读 DR 取字符 -> 立即压入 TX 环形
+ *   缓冲（这就是「回响」）；TXE 中断从缓冲取字符写 DR，
+ *   缓冲空时自动关 TXEIE。回响全在 ISR 内完成，主循环不参与，足够短。
+ *   临界区：主循环压缓冲前用 NVIC_ICER1 关 USART1 中断，压完再开，
+ *   保证 g_tx_head 这个「生产者索引」不会被 ISR 抢占改写。
  *
  * 原理图依据：
  *   [第2页 按键] K1 -> PA0，K2 -> PC13；两路完全对称：
@@ -26,6 +37,8 @@
  *                蜂鸣器上端接 3V3，D6(IN4148) 续流二极管并联两端。
  *                => PA8 高电平导通；带续流二极管说明是无源电磁式蜂鸣器，
  *                   直流电平不持续发声，必须由 SysTick 翻转出 2kHz 方波。
+ *   [第3页 串口] USB转串口：PA9 = USART1_TX，PA10 = USART1_RX，经 CH340G
+ *                转 USB；USART1 默认就映射在 PA9/PA10，无需重映射。
  *
  * 时基：SysTick 0.25ms 中断一次，4 次合成 1ms（g_ms）；
  *       “响”期间每个 tick 翻转 PA8 -> 2kHz 方波；静音时恒低。
@@ -120,6 +133,17 @@ typedef struct
     volatile uint32_t CCR4;        /* 0x40 */
 } TIM_TypeDef;
 
+typedef struct
+{
+    volatile uint32_t SR;          /* 0x00 状态：bit5 RXNE，bit7 TXE */
+    volatile uint32_t DR;          /* 0x04 数据 */
+    volatile uint32_t BRR;         /* 0x08 波特率 */
+    volatile uint32_t CR1;         /* 0x0C 控制 1：UE/TE/RE/RXNEIE */
+    volatile uint32_t CR2;         /* 0x10 */
+    volatile uint32_t CR3;         /* 0x14 */
+    volatile uint32_t GTPR;        /* 0x18 */
+} USART_TypeDef;
+
 #define RCC_BASE        ((uint32_t)0x40021000UL)
 #define AFIO_BASE       ((uint32_t)0x40010000UL)
 #define EXTI_BASE       ((uint32_t)0x40010400UL)
@@ -128,6 +152,7 @@ typedef struct
 #define GPIOC_BASE      ((uint32_t)0x40011000UL)
 #define FLASH_BASE      ((uint32_t)0x40022000UL)
 #define TIM3_BASE       ((uint32_t)0x40000400UL)
+#define USART1_BASE     ((uint32_t)0x40013800UL)
 #define SYSTICK_BASE    ((uint32_t)0xE000E010UL)
 
 #define RCC             ((RCC_TypeDef *)RCC_BASE)
@@ -138,11 +163,14 @@ typedef struct
 #define GPIOC           ((GPIO_TypeDef *)GPIOC_BASE)
 #define FLASH           ((FLASH_TypeDef *)FLASH_BASE)
 #define TIM3            ((TIM_TypeDef *)TIM3_BASE)
+#define USART1          ((USART_TypeDef *)USART1_BASE)
 #define SYSTICK         ((SysTick_TypeDef *)SYSTICK_BASE)
 
-/* NVIC 中断使能寄存器：ISER0 管 IRQ 0..31，ISER1 管 IRQ 32..63 */
+/* NVIC 中断使能/清除寄存器：ISER0 管 IRQ 0..31，ISER1 管 IRQ 32..63 */
 #define NVIC_ISER0      (*((volatile uint32_t *)0xE000E100UL))
 #define NVIC_ISER1      (*((volatile uint32_t *)0xE000E104UL))
+#define NVIC_ICER0      (*((volatile uint32_t *)0xE000E180UL))
+#define NVIC_ICER1      (*((volatile uint32_t *)0xE000E184UL))
 
 /* 编译期寄存器偏移检查 */
 typedef char rcc_apb2enr_check[(offsetof(RCC_TypeDef, APB2ENR) == 0x18UL) ? 1 : -1];
@@ -154,6 +182,10 @@ typedef char exti_pr_check[(offsetof(EXTI_TypeDef, PR) == 0x14UL) ? 1 : -1];
 typedef char tim3_ccr2_check[(offsetof(TIM_TypeDef, CCR2) == 0x38UL) ? 1 : -1];
 typedef char tim3_ccr3_check[(offsetof(TIM_TypeDef, CCR3) == 0x3CUL) ? 1 : -1];
 typedef char tim3_ccr4_check[(offsetof(TIM_TypeDef, CCR4) == 0x40UL) ? 1 : -1];
+typedef char usart_sr_check[(offsetof(USART_TypeDef, SR) == 0x00UL) ? 1 : -1];
+typedef char usart_dr_check[(offsetof(USART_TypeDef, DR) == 0x04UL) ? 1 : -1];
+typedef char usart_brr_check[(offsetof(USART_TypeDef, BRR) == 0x08UL) ? 1 : -1];
+typedef char usart_cr1_check[(offsetof(USART_TypeDef, CR1) == 0x0CUL) ? 1 : -1];
 
 /* RCC 位定义 */
 #define AFIO_EN         ((uint32_t)(1UL << 0))
@@ -161,6 +193,7 @@ typedef char tim3_ccr4_check[(offsetof(TIM_TypeDef, CCR4) == 0x40UL) ? 1 : -1];
 #define GPIOB_EN        ((uint32_t)(1UL << 3))
 #define GPIOC_EN        ((uint32_t)(1UL << 4))
 #define TIM3_EN         ((uint32_t)(1UL << 1))    /* RCC_APB1ENR */
+#define USART1_EN       ((uint32_t)(1UL << 14))   /* RCC_APB2ENR */
 #define TIM3_PARTIAL_REMAP ((uint32_t)(2UL << 10))
 
 #define HSE_START       ((uint32_t)(1UL << 16))
@@ -200,7 +233,23 @@ typedef char tim3_ccr4_check[(offsetof(TIM_TypeDef, CCR4) == 0x40UL) ? 1 : -1];
 
 /* NVIC IRQ 号 */
 #define EXTI0_IRQn      ((uint32_t)6UL)           /* ISER0 bit6 */
+#define USART1_IRQn     ((uint32_t)37UL)          /* ISER1 bit5 */
 #define EXTI15_10_IRQn  ((uint32_t)40UL)          /* ISER1 bit8 */
+
+/* USART1 配置：115200 8N1 @ PCLK2=72MHz
+ * BRR = 72MHz / (16 * 115200) = 39.0625 -> 整数 39(0x27)，小数 1 -> 0x271
+ * 直接写常数，避免在 Cortex-M3 上产生 UDIV 指令。 */
+#define USART_BRR_115200 ((uint32_t)0x271UL)
+#define USART_SR_RXNE    ((uint32_t)(1UL << 5))
+#define USART_SR_TXE     ((uint32_t)(1UL << 7))
+#define USART_CR1_UE     ((uint32_t)(1UL << 13))
+#define USART_CR1_TE     ((uint32_t)(1UL << 3))
+#define USART_CR1_RE     ((uint32_t)(1UL << 2))
+#define USART_CR1_RXNEIE ((uint32_t)(1UL << 5))
+#define USART_CR1_TXEIE  ((uint32_t)(1UL << 7))
+
+/* USART1 中断回响：发送环形缓冲（ISR 消费者 / 主循环与 RXNE ISR 生产者） */
+#define TX_BUF_SIZE     ((uint32_t)256UL)   /* 256B 环形缓冲，长字符串回响也不易丢字节 */
 
 /* 时序 */
 #define KEY_LOCK_MS     ((uint32_t)60UL)         /* 消抖锁定期 */
@@ -232,6 +281,11 @@ static volatile uint8_t  g_req_k1;      /* K1 中断置的按下请求 */
 static volatile uint8_t  g_req_k2;      /* K2 中断置的按下请求 */
 static volatile uint32_t g_k1_ms;       /* K1 上次有效触发时刻 */
 static volatile uint32_t g_k2_ms;       /* K2 上次有效触发时刻 */
+
+/* 回响发送缓冲：g_tx_head 由生产者改，g_tx_tail 由 TXE ISR 改 */
+static volatile uint8_t  g_tx_buf[TX_BUF_SIZE];
+static volatile uint32_t g_tx_head;
+static volatile uint32_t g_tx_tail;
 
 /* K1 控制的七彩灯状态 */
 static uint8_t  g_rgb_on;
@@ -321,6 +375,106 @@ void EXTI15_10_IRQHandler(void)
             g_req_k2 = 1u;
         }
     }
+}
+
+/* ---------------- USART1 中断回响：TX 环形缓冲 ----------------
+ * tx_push() 是「生产者」，缓冲非空时打开 TXEIE；
+ * TXE 中断是「消费者」，取空后自动关 TXEIE，避免空中断反复进入。
+ * 调用约定：ISR 内可直接调用；主循环调用前必须先用 uart_irq_disable()
+ * 屏蔽 USART1 中断，防止 g_tx_head 这个生产者索引被 ISR 抢占改写。
+ */
+static void tx_push(uint8_t c)
+{
+    uint32_t next = g_tx_head + 1UL;
+
+    if (next >= TX_BUF_SIZE)
+    {
+        next = 0UL;
+    }
+    if (next != g_tx_tail)              /* 缓冲未满才写，满则丢弃 */
+    {
+        g_tx_buf[g_tx_head] = c;
+        g_tx_head = next;
+        USART1->CR1 |= USART_CR1_TXEIE; /* 交给 TXE 中断逐字节发送 */
+    }
+}
+
+static void uart_irq_disable(void)
+{
+    NVIC_ICER1 = (1UL << (USART1_IRQn - 32UL));
+}
+
+static void uart_irq_enable(void)
+{
+    NVIC_ISER1 = (1UL << (USART1_IRQn - 32UL));
+}
+
+/* 主循环侧发送：整串在一个临界区内压入缓冲，不轮询 TXE、不阻塞 */
+static void uart_puts(const char *s)
+{
+    uart_irq_disable();
+    while (*s != '\0')
+    {
+        tx_push((uint8_t)*s);
+        s++;
+    }
+    uart_irq_enable();
+}
+
+/* ---------------- USART1 中断 (IRQ 37)：接收 + 回响发送 ----------------
+ * RXNE：读 DR 自动清标志；把字节原样压回 TX 缓冲 => 回响(Echo)。
+ * TXE ：从 TX 缓冲取一个字节写 DR；缓冲空则关 TXEIE 退出。
+ * ISR 只搬数据，不解析命令、不额外打印，保证「发什么回什么」。
+ */
+void USART1_IRQHandler(void)
+{
+    uint32_t sr = USART1->SR;
+
+    if ((sr & USART_SR_RXNE) != 0UL)
+    {
+        uint8_t c = (uint8_t)USART1->DR;
+        tx_push(c);                     /* 回响：发什么就回什么（唯一动作） */
+    }
+
+    if ((sr & USART_SR_TXE) != 0UL)
+    {
+        if (g_tx_tail != g_tx_head)
+        {
+            USART1->DR = (uint32_t)g_tx_buf[g_tx_tail];
+            g_tx_tail = g_tx_tail + 1UL;
+            if (g_tx_tail >= TX_BUF_SIZE)
+            {
+                g_tx_tail = 0UL;
+            }
+        }
+        else
+        {
+            USART1->CR1 &= ~USART_CR1_TXEIE;   /* 缓冲空，关发送中断 */
+        }
+    }
+}
+
+static void usart1_init(void)
+{
+    RCC->APB2ENR |= USART1_EN;
+
+    /* PA9 = USART1_TX 复用推挽输出 50MHz（0xB），在 GPIOA_CRH[7:4]；
+     * PA10 = USART1_RX 输入浮空（0x4），在 GPIOA_CRH[11:8]。
+     * 注意只改这两段，不要动 CRH[3:0] 上已配好的 PA8 蜂鸣器。 */
+    GPIOA->CRH &= ~(((uint32_t)0xFUL << 4) | ((uint32_t)0xFUL << 8));
+    GPIOA->CRH |=  (((uint32_t)0xBUL << 4) | ((uint32_t)0x4UL << 8));
+
+    /* 回响缓冲初始为空；TXEIE 由 tx_push() 在首次写入时打开 */
+    g_tx_head = 0UL;
+    g_tx_tail = 0UL;
+
+    USART1->BRR = USART_BRR_115200;
+    /* 注意这里不含 TXEIE：缓冲为空时不能开发送中断，否则会空转 */
+    USART1->CR1 = USART_CR1_UE | USART_CR1_TE | USART_CR1_RE |
+                  USART_CR1_RXNEIE;
+
+    /* USART1_IRQn = 37 -> ISER1 bit5 */
+    NVIC_ISER1 = (1UL << (USART1_IRQn - 32UL));
 }
 
 /* ---------------- 底层输出 ---------------- */
@@ -546,7 +700,9 @@ void SystemInit(void)
     }
 }
 
-/* ---------------- 主循环：消费中断标志 + 推进七彩灯 ---------------- */
+/* ---------------- 主循环：消费中断标志 + 推进七彩灯 ----------------
+ * 串口不在这里做任何事：回响完全由 USART1 中断完成，接收区不会被插入日志。
+ */
 
 int main(void)
 {
@@ -557,6 +713,7 @@ int main(void)
     tim3_pwm_init();
     rgb_gpio_to_af();
     exti_key_init();
+    usart1_init();
 
     g_req_k1 = 0u;
     g_req_k2 = 0u;
@@ -572,6 +729,9 @@ int main(void)
     g_beep_on = 0u;
     set_rgb(0u, 0u, 0u);
     beep_set(0u);
+
+    /* 唯一一次主动输出：确认链路用，之后接收区只有回显内容 */
+    uart_puts("USART1 ECHO READY 115200 8N1 | K1=RGB K2=BEEP\r\n");
 
     while (1)
     {

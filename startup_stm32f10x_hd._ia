@@ -1,0 +1,6 @@
+--cpu Cortex-M3 --pd "__EVAL SETA 1" -g --apcs=interwork --pd "__MICROLIB SETA 1"
+-I C:\Users\34115\Desktop\新建文件夹\Demo_Code\Project\RVMDK（uv4）\RTE
+-I C:\Keil_v5\ARM\PACK\Keil\STM32F1xx_DFP\2.4.1\Device\Include
+-I C:\Keil_v5\ARM\CMSIS\Include
+--pd "__UVISION_VERSION SETA 515" --pd "STM32F10X_HD SETA 1"
+--list ..\..\listing\startup_stm32f10x_hd.lst --xref -o d:\demo_code\output\startup_stm32f10x_hd.o --depend d:\demo_code\output\startup_stm32f10x_hd.d "..\..\Libraries\CMSIS\startup\startup_stm32f10x_hd.s"
