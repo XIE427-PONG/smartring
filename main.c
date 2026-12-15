@@ -1,54 +1,48 @@
 /*
- * 野火“指南者” STM32F103VET6 —— K1 七彩灯 + K2 蜂鸣器 + 串口中断回响
+ * 野火“指南者” STM32F103VET6 —— SysTick 精准 500ms 闪烁灯 + 串口命令控制
  *
- * 功能（K1 与 K2 是两个互不干扰的独立开关，上电默认全关）：
- *   按一次 K1 -> 七色彩虹灯开始逐个循环；再按一次 K1 -> 灯全灭
- *   按一次 K2 -> 蜂鸣器持续鸣叫；        再按一次 K2 -> 静音
- *   上电提示（本版新增）：单片机主动通过 USART1 向电脑打印「一段」提示
- *     —— 多行欢迎信息 + CHAM 型字符画（CHAM TYPE），说明板子、串口参数、
- *     K1/K2 功能与回响用法；打印只在上电做一次。
- *   串口回响（Echo，CHAM/CHAR 字符型）：USART1 用【接收中断 RXNE + 发送
- *     中断 TXE】加环形缓冲实现，野火多功能调试助手发任意字符，板子按
- *     【字符型】原样回发（收到什么字符就显什么），不做 HEX 转换、不加前缀、
- *     不解析命令、不自动打印，接收区不会插入任何其它内容。
- *     全中断驱动：主循环不轮询 TXE，发送由 TXE 中断从缓冲里逐字节搬。
- *   保活（排障用）：在收到第一个字符之前，每 2s 补发一行短提示
- *     「ECHO READY - send any char」，这样上位机晚开串口也能看到数据；
- *     一旦收到任意字符立即停止，回到纯字符回响。
- *   串口参数：115200 8N1，上位机选 ASCII 显示（字符型）。
+ * 功能：
+ *   串口（野火多功能调试助手）发命令字符：
+ *     '1' -> 灯亮：进入 亮 500ms / 灭 500ms 交替闪烁（亮相位点亮一色，
+ *            每轮亮相位换一种颜色，红橙黄绿青蓝紫循环）
+ *     '2' -> 灯灭：停止闪烁并强制熄灭
+ *     '3' -> 蜂鸣器响（2kHz 方波，持续鸣叫）
+ *     '4' -> 蜂鸣器停（静音）
+ *     '0' -> 全部关闭（灯灭 + 蜂鸣器停）
+ *     其它字符只原样回显，不动作。
+ *   K1(PA0) / K2(PC13) 外部中断按键保留：K1 开关灯、K2 开关蜂鸣器，
+ *   与串口命令等效，互不干扰。
+ *   串口仍保留字符回显（发什么回什么），上电主动打印一段提示。
  *
- * 核心：按键不由主循环轮询，而是用 EXTI 外部中断的上升沿捕获：
- *   K1 = PA0  -> EXTI0      -> EXTI0_IRQHandler     (IRQ 6)
- *   K2 = PC13 -> EXTI13     -> EXTI15_10_IRQHandler (IRQ 40，共享中断)
- *   ISR 只做“清挂起 + 60ms 消抖判定 + 置请求标志”，
- *   实际的开关切换与七彩灯推进放主循环，保证中断服务足够短。
- *   串口用 USART1 中断（IRQ 37）：RXNE 读 DR 取字符 -> 立即压入 TX 环形
- *   缓冲（这就是「回响」）；TXE 中断从缓冲取字符写 DR，
- *   缓冲空时自动关 TXEIE。回响全在 ISR 内完成，主循环不参与，足够短。
- *   临界区：主循环压缓冲前用 NVIC_ICER1 关 USART1 中断，压完再开，
- *   保证 g_tx_head 这个「生产者索引」不会被 ISR 抢占改写。
+ * 本版重点：SysTick 精准 500ms，亮 500ms / 灭 500ms 交替（亮灭由中断直接翻转）
+ *   SysTick 时钟源 = HCLK/8 = 72MHz/8 = 9MHz（CTRL.CLKSOURCE = 0）。
+ *   500ms 需要 9,000,000 * 0.5 = 4,500,000 个时钟 < 24 位上限 16,777,215，
+ *   所以 RELOAD = 4,500,000 - 1 = 4,499,999 (0x44AA1F) 一次装载即可，
+ *   每 500ms 产生一次 SysTick 中断，误差 0（不靠软件计数拼接）。
+ *   在 SysTick_Handler 里直接做 亮相位 -> 灭相位 -> 亮相位 的翻转，
+ *   不在主循环里用软件延时/计数，所以亮、灭各严格 500ms。
+ *   命令 '1' 启动时会复位 SysTick 计数器（VAL=0），保证第一个亮相位也是完整 500ms。
+ *
+ * 本版重点 2：蜂鸣器改由 TIM1_CH1 (PA8) 硬件 PWM 产生 2kHz 方波
+ *   SysTick 周期变成 500ms 后不能再靠 SysTick 翻转 PA8，改用定时器硬件输出：
+ *   PA8 = TIM1_CH1（默认映射，无需重映射）；PSC=0，ARR=35999 ->
+ *   72MHz / 36000 = 2kHz；CCR1=18000 -> 50% 占空比（PWM 模式 1）。
+ *   高级定时器 TIM1 必须置 BDTR.MOE=1 才输出。
+ *   静音时 CCR1=0 -> PWM 输出恒低 -> PA8 恒低 -> 蜂鸣器不响。
  *
  * 原理图依据：
- *   [第2页 按键] K1 -> PA0，K2 -> PC13；两路完全对称：
- *                R7/R11 = 1K 串联，R4/R5 = 4.7K 下拉到 GND，
- *                C6/C14 = 104 并在节点上，按键另一端接 3V3。
- *                => 未按下低电平，按下高电平，用【上升沿】触发 EXTI。
- *   [第2页 LED] RGBLED_5MM (D3) 共阳极接 3V3：
- *                PB5 -> 470R (R26) -> LED_R (TIM3_CH2，需 TIM3 部分重映射)
- *                PB0 -> 330R (R24) -> LED_G (TIM3_CH3)
- *                PB1 -> 100R (R44) -> LED_B (TIM3_CH4)
- *                => 低电平点亮；用 CCxP=1 硬件反相，CCR 直接等于亮度。
- *   [第3页 蜂鸣] BEEP 网络 = PA8，经 R19(1K) 到 Q4 基极；
- *                Q4 = NPN（发射极接地，集电极接蜂鸣器下端），
- *                蜂鸣器上端接 3V3，D6(IN4148) 续流二极管并联两端。
- *                => PA8 高电平导通；带续流二极管说明是无源电磁式蜂鸣器，
- *                   直流电平不持续发声，必须由 SysTick 翻转出 2kHz 方波。
- *   [第3页 串口] USB转串口：PA9 = USART1_TX，PA10 = USART1_RX，经 CH340G
- *                转 USB；USART1 默认就映射在 PA9/PA10，无需重映射。
+ *   [第2页 按键] K1 -> PA0，K2 -> PC13；4.7K 下拉，按下接 3V3（上升沿触发）。
+ *   [第2页 LED] RGBLED_5MM 共阳极接 3V3：
+ *                PB5 = LED_R / TIM3_CH2（需 TIM3 部分重映射）
+ *                PB0 = LED_G / TIM3_CH3
+ *                PB1 = LED_B / TIM3_CH4
+ *                低电平点亮，用 CCxP=1 硬件反相，CCR 直接等于亮度。
+ *   [第3页 蜂鸣] BEEP = PA8 -> R19(1K) -> Q4(NPN) -> 无源蜂鸣器 + 续流二极管，
+ *                必须方波驱动；PA8 复用为 TIM1_CH1 输出 2kHz 方波。
+ *   [第3页 串口] PA9 = USART1_TX，PA10 = USART1_RX -> CH340G；
+ *                J17 两个跳帽必须插上。
  *
- * 时基：SysTick 0.25ms 中断一次，4 次合成 1ms（g_ms）；
- *       “响”期间每个 tick 翻转 PA8 -> 2kHz 方波；静音时恒低。
- * 时钟：HSE 8MHz 经 PLL 倍频到 72MHz。
+ * 时钟：HSE 8MHz 经 PLL 倍频到 72MHz（APB1 二分频 36MHz，APB2 72MHz）。
  * 注意：Cortex-M3 没有 UDIV/SDIV 硬件除法指令，本文件禁止任何 "/" 与 "%" 运算。
  */
 
@@ -137,6 +131,9 @@ typedef struct
     volatile uint32_t CCR2;        /* 0x38 */
     volatile uint32_t CCR3;        /* 0x3C */
     volatile uint32_t CCR4;        /* 0x40 */
+    volatile uint32_t BDTR;        /* 0x44 仅高级定时器 TIM1/TIM8 使用（MOE 位） */
+    volatile uint32_t DCR;         /* 0x48 */
+    volatile uint32_t DMAR;        /* 0x4C */
 } TIM_TypeDef;
 
 typedef struct
@@ -158,6 +155,7 @@ typedef struct
 #define GPIOC_BASE      ((uint32_t)0x40011000UL)
 #define FLASH_BASE      ((uint32_t)0x40022000UL)
 #define TIM3_BASE       ((uint32_t)0x40000400UL)
+#define TIM1_BASE       ((uint32_t)0x40012C00UL)
 #define USART1_BASE     ((uint32_t)0x40013800UL)
 #define SYSTICK_BASE    ((uint32_t)0xE000E010UL)
 
@@ -169,6 +167,7 @@ typedef struct
 #define GPIOC           ((GPIO_TypeDef *)GPIOC_BASE)
 #define FLASH           ((FLASH_TypeDef *)FLASH_BASE)
 #define TIM3            ((TIM_TypeDef *)TIM3_BASE)
+#define TIM1            ((TIM_TypeDef *)TIM1_BASE)
 #define USART1          ((USART_TypeDef *)USART1_BASE)
 #define SYSTICK         ((SysTick_TypeDef *)SYSTICK_BASE)
 
@@ -188,18 +187,22 @@ typedef char exti_pr_check[(offsetof(EXTI_TypeDef, PR) == 0x14UL) ? 1 : -1];
 typedef char tim3_ccr2_check[(offsetof(TIM_TypeDef, CCR2) == 0x38UL) ? 1 : -1];
 typedef char tim3_ccr3_check[(offsetof(TIM_TypeDef, CCR3) == 0x3CUL) ? 1 : -1];
 typedef char tim3_ccr4_check[(offsetof(TIM_TypeDef, CCR4) == 0x40UL) ? 1 : -1];
+typedef char tim1_bdtr_check[(offsetof(TIM_TypeDef, BDTR) == 0x44UL) ? 1 : -1];
+typedef char tim1_ccr1_check[(offsetof(TIM_TypeDef, CCR1) == 0x34UL) ? 1 : -1];
 typedef char usart_sr_check[(offsetof(USART_TypeDef, SR) == 0x00UL) ? 1 : -1];
 typedef char usart_dr_check[(offsetof(USART_TypeDef, DR) == 0x04UL) ? 1 : -1];
 typedef char usart_brr_check[(offsetof(USART_TypeDef, BRR) == 0x08UL) ? 1 : -1];
 typedef char usart_cr1_check[(offsetof(USART_TypeDef, CR1) == 0x0CUL) ? 1 : -1];
+typedef char systick_val_check[(offsetof(SysTick_TypeDef, VAL) == 0x08UL) ? 1 : -1];
 
 /* RCC 位定义 */
 #define AFIO_EN         ((uint32_t)(1UL << 0))
 #define GPIOA_EN        ((uint32_t)(1UL << 2))
 #define GPIOB_EN        ((uint32_t)(1UL << 3))
 #define GPIOC_EN        ((uint32_t)(1UL << 4))
-#define TIM3_EN         ((uint32_t)(1UL << 1))    /* RCC_APB1ENR */
+#define TIM1_EN         ((uint32_t)(1UL << 11))   /* RCC_APB2ENR */
 #define USART1_EN       ((uint32_t)(1UL << 14))   /* RCC_APB2ENR */
+#define TIM3_EN         ((uint32_t)(1UL << 1))    /* RCC_APB1ENR */
 #define TIM3_PARTIAL_REMAP ((uint32_t)(2UL << 10))
 
 #define HSE_START       ((uint32_t)(1UL << 16))
@@ -214,21 +217,31 @@ typedef char usart_cr1_check[(offsetof(USART_TypeDef, CR1) == 0x0CUL) ? 1 : -1];
 #define FLASH_LATENCY_2 ((uint32_t)(2UL << 0))
 #define FLASH_PRFTBE    ((uint32_t)(1UL << 4))
 
-/* SysTick：0.25ms@72MHz = 18000 个时钟；4 次合成 1ms；翻转 PA8 得 2kHz 方波 */
+/* ---------------- SysTick 精准 500ms ----------------
+ * CLKSOURCE = 0 -> 时钟源 HCLK/8 = 72MHz/8 = 9MHz
+ * 9MHz * 0.5s = 4,500,000 个时钟 -> RELOAD = 4,500,000 - 1 = 4,499,999 (0x44AA1F)
+ * 24 位计数器上限 16,777,215，一次装载即可，无需软件累计，周期精准 500ms。
+ */
 #define SYSTICK_ENABLE  ((uint32_t)(1UL << 0))
 #define SYSTICK_TICKINT ((uint32_t)(1UL << 1))
-#define SYSTICK_CLKSRC  ((uint32_t)(1UL << 2))
-#define SYSTICK_RELOAD  ((uint32_t)(18000UL - 1UL))
+/* bit2 CLKSOURCE 保持 0 -> HCLK/8 */
+#define SYSTICK_RELOAD  ((uint32_t)4499999UL)     /* 0x44AA1F */
+#define SYSTICK_HZ      ((uint32_t)9000000UL)     /* HCLK/8 */
+#define TICK500_MS      ((uint32_t)500UL)
 
 /* 引脚与中断线 */
 #define KEY1_PIN        ((uint32_t)(1UL << 0))    /* PA0  / K1 / EXTI0  */
 #define KEY2_PIN        ((uint32_t)(1UL << 13))   /* PC13 / K2 / EXTI13 */
-#define BEEP_PIN        ((uint32_t)(1UL << 8))    /* PA8                */
+#define BEEP_PIN        ((uint32_t)(1UL << 8))    /* PA8 / TIM1_CH1     */
 #define LED_R_PIN       ((uint32_t)(1UL << 5))    /* PB5 / TIM3_CH2 */
 #define LED_G_PIN       ((uint32_t)(1UL << 0))    /* PB0 / TIM3_CH3 */
 #define LED_B_PIN       ((uint32_t)(1UL << 1))    /* PB1 / TIM3_CH4 */
 
-#define PWM_PERIOD      ((uint32_t)256UL)        /* ARR = 255 */
+#define PWM_PERIOD      ((uint32_t)256UL)         /* TIM3 ARR = 255 */
+
+/* TIM1 蜂鸣器：72MHz / (PSC+1) / (ARR+1) = 72MHz / 36000 = 2kHz */
+#define BEEP_TIM_ARR    ((uint32_t)35999UL)       /* 0x8C9F */
+#define BEEP_TIM_CCR    ((uint32_t)18000UL)       /* 50% 占空比 */
 
 #define EXTI0_LINE      ((uint32_t)(1UL << 0))
 #define EXTI13_LINE     ((uint32_t)(1UL << 13))
@@ -242,9 +255,7 @@ typedef char usart_cr1_check[(offsetof(USART_TypeDef, CR1) == 0x0CUL) ? 1 : -1];
 #define USART1_IRQn     ((uint32_t)37UL)          /* ISER1 bit5 */
 #define EXTI15_10_IRQn  ((uint32_t)40UL)          /* ISER1 bit8 */
 
-/* USART1 配置：115200 8N1 @ PCLK2=72MHz
- * BRR = 72MHz / (16 * 115200) = 39.0625 -> 整数 39(0x27)，小数 1 -> 0x271
- * 直接写常数，避免在 Cortex-M3 上产生 UDIV 指令。 */
+/* USART1 配置：115200 8N1 @ PCLK2=72MHz -> BRR = 0x271 */
 #define USART_BRR_115200 ((uint32_t)0x271UL)
 #define USART_SR_RXNE    ((uint32_t)(1UL << 5))
 #define USART_SR_TXE     ((uint32_t)(1UL << 7))
@@ -254,16 +265,16 @@ typedef char usart_cr1_check[(offsetof(USART_TypeDef, CR1) == 0x0CUL) ? 1 : -1];
 #define USART_CR1_RXNEIE ((uint32_t)(1UL << 5))
 #define USART_CR1_TXEIE  ((uint32_t)(1UL << 7))
 
-/* USART1 中断回响：发送环形缓冲（ISR 消费者 / 主循环与 RXNE ISR 生产者） */
-#define TX_BUF_SIZE     ((uint32_t)512UL)   /* 512B 环形缓冲：上电整段提示一次压入不丢字节 */
+/* USART1 回显发送环形缓冲 */
+#define TX_BUF_SIZE     ((uint32_t)512UL)
 
-/* 时序 */
-#define KEY_LOCK_MS     ((uint32_t)60UL)         /* 消抖锁定期 */
-#define COLOR_HOLD_MS   ((uint32_t)600UL)        /* 每色保持 */
-#define COLOR_OFF_MS    ((uint32_t)300UL)        /* 一轮结束全灭 */
-#define RAINBOW_COLORS  ((uint32_t)7UL)
-#define RGB_STEPS       ((uint32_t)8UL)          /* 7 色 + 1 次全灭 */
-#define BANNER_RETRY_MS ((uint32_t)2000UL)       /* 未收到首个字符前，每 2s 重发一行提示 */
+/* 串口命令环形缓冲（ISR 写入，主循环解析） */
+#define CMD_BUF_SIZE    ((uint32_t)32UL)
+
+/* 时序（以 SysTick 500ms 节拍为单位） */
+#define RAINBOW_COLORS  ((uint32_t)7UL)          /* 红橙黄绿青蓝紫 */
+#define COLOR_HOLD_TICKS ((uint32_t)1UL)         /* 每色 1 个 500ms 节拍 = 500ms */
+#define BANNER_RETRY_TICKS ((uint32_t)4UL)       /* 未收到首个字符前，每 4 拍 = 2s 重发一行提示 */
 
 /* 七色：红、橙、黄、绿、青、蓝、紫 */
 static const uint8_t rainbow[RAINBOW_COLORS][3] =
@@ -277,123 +288,140 @@ static const uint8_t rainbow[RAINBOW_COLORS][3] =
     { 128u,   0u, 255u }    /* 紫 */
 };
 
+/* SysTick_Handler 里要直接翻转灯，先给出底层输出函数原型 */
+static void set_rgb(uint8_t red, uint8_t green, uint8_t blue);
+static void beep_set(uint8_t on);
+
 /* ---------------- 全局状态（ISR 与主循环共享，必须 volatile） ---------------- */
 
-static volatile uint32_t g_ms;          /* 1ms 时基 */
-static volatile uint8_t  g_quarter;     /* 0.25ms 相位，0..3 */
-static volatile uint8_t  g_beep_wave;   /* 1 = PA8 正在输出方波 */
-static volatile uint8_t  g_wave_level;  /* 当前 PA8 电平 */
+static volatile uint32_t g_ms;          /* 每 500ms 加 500，仅用于超时比较 */
+static volatile uint32_t g_tick500;     /* 500ms 节拍计数，由 SysTick 中断递增 */
 
 static volatile uint8_t  g_req_k1;      /* K1 中断置的按下请求 */
 static volatile uint8_t  g_req_k2;      /* K2 中断置的按下请求 */
-static volatile uint32_t g_k1_ms;       /* K1 上次有效触发时刻 */
-static volatile uint32_t g_k2_ms;       /* K2 上次有效触发时刻 */
 
-/* 回响发送缓冲：g_tx_head 由生产者改，g_tx_tail 由 TXE ISR 改 */
+/* 回显发送缓冲：g_tx_head 由生产者改，g_tx_tail 由 TXE ISR 改 */
 static volatile uint8_t  g_tx_buf[TX_BUF_SIZE];
 static volatile uint32_t g_tx_head;
 static volatile uint32_t g_tx_tail;
 
-/* K1 控制的七彩灯状态 */
-static uint8_t  g_rgb_on;
-static uint32_t g_rgb_step;
-static uint32_t g_rgb_t0;
-static uint32_t g_rgb_hold;
+/* 命令缓冲：USART1 ISR 写入，主循环读取 */
+static volatile uint8_t  g_cmd_buf[CMD_BUF_SIZE];
+static volatile uint32_t g_cmd_head;
+static volatile uint32_t g_cmd_tail;
 
-/* K2 控制的蜂鸣器状态 */
+/* 灯闪烁状态：由 SysTick_Handler 直接翻转，主循环只改命令状态。
+ * g_led_run = 1 表示处于「亮 500ms / 灭 500ms」交替模式；
+ * g_led_lit = 1 表示当前处于亮相位；g_led_idx 为亮相位使用的颜色序号。 */
+static volatile uint8_t  g_led_run;
+static volatile uint8_t  g_led_lit;
+static volatile uint32_t g_led_idx;
+
+/* 蜂鸣器状态（主循环使用） */
 static uint8_t  g_beep_on;
 
-/* 上电提示保活：收到第一个字符前每 2s 重发一行短提示，便于晚开串口的助手看到 */
+/* 上电提示保活：收到首个字符前每 2s 补一行短提示 */
 static volatile uint8_t  g_echo_started;
-static uint32_t g_banner_t0;
+static uint32_t g_banner_tick;
 
-/* ---------------- SysTick 0.25ms 中断 ----------------
+/* 按键非阻塞状态机：按下确认中 / 等待松开 */
+static uint8_t  g_k1_wait_release;
+static uint8_t  g_k2_wait_release;
+
+/* ---------------- SysTick 500ms 中断 ----------------
  * 覆盖 startup 里的 WEAK SysTick_Handler。
- * 每 4 次中断合成 1ms；同时在“响”期间翻转 PA8 产生 2kHz 方波。
+ * 每 500ms 进一次：g_ms += 500，g_tick500++，并完成灯的亮/灭翻转：
+ *   亮相位(500ms) -> 写 CCR 点亮一色；下一次中断进入灭相位(500ms) -> CCR 清 0。
+ * 翻转直接写在 ISR 里（set_rgb 只是 3 次寄存器写，耗时极短），
+ * 不依赖主循环唤醒时间，亮、灭时长就是 SysTick 硬件周期的精确 500ms。
  */
 void SysTick_Handler(void)
 {
-    uint8_t q = (uint8_t)(g_quarter + 1u);
+    g_ms += TICK500_MS;
+    g_tick500++;
 
-    if (q >= 4u)
+    if (g_led_run != 0u)
     {
-        q = 0u;
-        g_ms++;
-    }
-    g_quarter = q;
-
-    if (g_beep_wave != 0u)
-    {
-        g_wave_level = (uint8_t)(g_wave_level == 0u);
-        if (g_wave_level != 0u)
+        if (g_led_lit != 0u)
         {
-            GPIOA->BSRR = BEEP_PIN;      /* PA8 = 1 */
+            g_led_lit = 0u;                         /* 进入灭相位 */
+            set_rgb(0u, 0u, 0u);                    /* 灯灭 500ms */
         }
         else
         {
-            GPIOA->BRR = BEEP_PIN;       /* PA8 = 0 */
+            g_led_idx++;                            /* 进入亮相位，换下一色 */
+            if (g_led_idx >= RAINBOW_COLORS)
+            {
+                g_led_idx = 0UL;
+            }
+            g_led_lit = 1u;
+            set_rgb(rainbow[g_led_idx][0],          /* 灯亮 500ms */
+                    rainbow[g_led_idx][1],
+                    rainbow[g_led_idx][2]);
         }
     }
-    else
-    {
-        /* 静音期间每个 tick 都强制拉低，消除与主循环写 BSRR 的竞态 */
-        GPIOA->BRR = BEEP_PIN;
-    }
-
-    (void)SYSTICK->CTRL;                /* 读 CTRL 清 COUNTFLAG */
 }
 
-static void systick_init_ms(void)
+static void systick_init_500ms(void)
 {
     g_ms = 0UL;
-    g_quarter = 0u;
-    g_beep_wave = 0u;
-    g_wave_level = 0u;
+    g_tick500 = 0UL;
 
-    SYSTICK->LOAD = SYSTICK_RELOAD;
-    SYSTICK->VAL = 0UL;
-    SYSTICK->CTRL = SYSTICK_CLKSRC | SYSTICK_TICKINT | SYSTICK_ENABLE;
+    SYSTICK->LOAD = SYSTICK_RELOAD;             /* 4,499,999 -> 9MHz 下 500ms */
+    SYSTICK->VAL  = 0UL;
+    /* CLKSOURCE=0（HCLK/8=9MHz）| TICKINT | ENABLE */
+    SYSTICK->CTRL = SYSTICK_TICKINT | SYSTICK_ENABLE;
+}
+
+/* ---------------- 基于 SysTick 当前值计数的短延时（9MHz） ----------------
+ * 用于按键 20ms 消抖确认。SysTick 以 500ms 为周期自动重装，
+ * 读 VAL 递减差值累计到 ticks 个时钟即可。
+ */
+static void delay_systick_ticks(uint32_t ticks)
+{
+    uint32_t prev = SYSTICK->VAL;
+    uint32_t acc  = 0UL;
+
+    while (acc < ticks)
+    {
+        uint32_t now = SYSTICK->VAL;
+        if (prev >= now)
+        {
+            acc += (prev - now);
+        }
+        else
+        {
+            acc += (prev + (SYSTICK_RELOAD + 1UL) - now);
+        }
+        prev = now;
+    }
 }
 
 /* ---------------- EXTI0：K1 (PA0) ----------------
- * 按下 = 0->1 上升沿。ISR 只清挂起 + 消抖 + 置标志。
+ * 按下 = 上升沿。ISR 清挂起、屏蔽本线、置请求标志；
+ * 实际确认（20ms 消抖）与动作在主循环完成，ISR 足够短。
  */
 void EXTI0_IRQHandler(void)
 {
     EXTI->PR = EXTI0_LINE;              /* 写 1 清挂起 */
-
-    if ((uint32_t)(g_ms - g_k1_ms) >= KEY_LOCK_MS)
-    {
-        g_k1_ms = g_ms;
-        g_req_k1 = 1u;
-    }
+    EXTI->IMR &= ~EXTI0_LINE;           /* 暂时屏蔽，等主循环确认 + 松开 */
+    g_req_k1 = 1u;
 }
 
-/* ---------------- EXTI15_10：K2 (PC13 -> EXTI13) ----------------
- * EXTI10..15 共用这一个入口，必须先读 PR 判断是哪条线。
- */
+/* ---------------- EXTI15_10：K2 (PC13 -> EXTI13) ---------------- */
 void EXTI15_10_IRQHandler(void)
 {
     uint32_t pending = EXTI->PR;
 
     if ((pending & EXTI13_LINE) != 0UL)
     {
-        EXTI->PR = EXTI13_LINE;         /* 只清 EXTI13，不影响其它线 */
-
-        if ((uint32_t)(g_ms - g_k2_ms) >= KEY_LOCK_MS)
-        {
-            g_k2_ms = g_ms;
-            g_req_k2 = 1u;
-        }
+        EXTI->PR = EXTI13_LINE;         /* 只清 EXTI13 */
+        EXTI->IMR &= ~EXTI13_LINE;
+        g_req_k2 = 1u;
     }
 }
 
-/* ---------------- USART1 中断回响：TX 环形缓冲 ----------------
- * tx_push() 是「生产者」，缓冲非空时打开 TXEIE；
- * TXE 中断是「消费者」，取空后自动关 TXEIE，避免空中断反复进入。
- * 调用约定：ISR 内可直接调用；主循环调用前必须先用 uart_irq_disable()
- * 屏蔽 USART1 中断，防止 g_tx_head 这个生产者索引被 ISR 抢占改写。
- */
+/* ---------------- USART1 中断回显：TX 环形缓冲 ---------------- */
 static void tx_push(uint8_t c)
 {
     uint32_t next = g_tx_head + 1UL;
@@ -407,6 +435,21 @@ static void tx_push(uint8_t c)
         g_tx_buf[g_tx_head] = c;
         g_tx_head = next;
         USART1->CR1 |= USART_CR1_TXEIE; /* 交给 TXE 中断逐字节发送 */
+    }
+}
+
+static void cmd_push(uint8_t c)
+{
+    uint32_t next = g_cmd_head + 1UL;
+
+    if (next >= CMD_BUF_SIZE)
+    {
+        next = 0UL;
+    }
+    if (next != g_cmd_tail)
+    {
+        g_cmd_buf[g_cmd_head] = c;
+        g_cmd_head = next;
     }
 }
 
@@ -432,19 +475,16 @@ static void uart_puts(const char *s)
     uart_irq_enable();
 }
 
-/* ---------------- 上电主动打印的一段提示 + CHAM 型字符画 ----------------
- * 只在 main() 初始化末尾调用一次；整段约 390 字节，一次压入 512B 缓冲不丢字节。
- * 之后接收区只会出现「字符型回响」，不再有任何主动输出。
- */
+/* ---------------- 上电主动打印的一段提示 + CHAM 型字符画 ---------------- */
 static void uart_print_banner(void)
 {
     uart_puts("\r\n");
     uart_puts("================================\r\n");
-    uart_puts(" STM32F103VET6  USART1 ECHO\r\n");
-    uart_puts(" CHAM TYPE (CHAR) ECHO READY\r\n");
-    uart_puts(" 115200 8N1 | ASCII display\r\n");
-    uart_puts(" K1 = RGB rainbow  K2 = BEEP\r\n");
-    uart_puts(" Send any char -> echo back\r\n");
+    uart_puts(" STM32F103VET6  UART CONTROL\r\n");
+    uart_puts(" SysTick 500ms: LED ON 500ms/OFF 500ms\r\n");
+    uart_puts(" 1 = LED ON   2 = LED OFF\r\n");
+    uart_puts(" 3 = BEEP ON  4 = BEEP OFF\r\n");
+    uart_puts(" 0 = ALL OFF\r\n");
     uart_puts("================================\r\n");
     uart_puts(" CCCC  H   H   AAA   M   M\r\n");
     uart_puts("C      H   H  A   A  MM MM\r\n");
@@ -455,27 +495,24 @@ static void uart_print_banner(void)
     uart_puts("\r\n");
 }
 
-/* 保活提示：上位机晚打开串口也不会漏掉上电提示；收到首个字符后立刻停止，
- * 保证「之后收到什么字符就显什么」不受任何额外输出干扰。
- */
-static void banner_task(uint32_t now)
+/* 保活提示：上位机晚打开串口也不会漏掉提示；收到首个字符后立刻停止 */
+static void banner_task(uint32_t tick)
 {
     if (g_echo_started != 0u)
     {
         return;
     }
-    if ((uint32_t)(now - g_banner_t0) < BANNER_RETRY_MS)
+    if ((uint32_t)(tick - g_banner_tick) < BANNER_RETRY_TICKS)
     {
         return;
     }
-    g_banner_t0 = now;
-    uart_puts("ECHO READY - send any char\r\n");
+    g_banner_tick = tick;
+    uart_puts("READY - send 1=LED ON 2=LED OFF 3=BEEP ON 4=BEEP OFF 0=ALL OFF\r\n");
 }
 
-/* ---------------- USART1 中断 (IRQ 37)：接收 + 回响发送 ----------------
- * RXNE：读 DR 自动清标志；把字节原样压回 TX 缓冲 => 回响(Echo)。
+/* ---------------- USART1 中断 (IRQ 37)：接收 + 回显 + 命令入队 ----------------
+ * RXNE：读 DR 自动清标志；原样压回 TX 缓冲 => 回显；同时压入命令缓冲。
  * TXE ：从 TX 缓冲取一个字节写 DR；缓冲空则关 TXEIE 退出。
- * ISR 只搬数据，不解析命令、不额外打印，保证「发什么回什么」。
  */
 void USART1_IRQHandler(void)
 {
@@ -484,8 +521,9 @@ void USART1_IRQHandler(void)
     if ((sr & USART_SR_RXNE) != 0UL)
     {
         uint8_t c = (uint8_t)USART1->DR;
-        tx_push(c);                     /* 回响：发什么就回什么（唯一动作） */
-        g_echo_started = 1u;            /* 首个字符到达后停止保活提示，进入纯回响 */
+        tx_push(c);                     /* 回显：发什么就回什么 */
+        cmd_push(c);                    /* 交给主循环解析 1/2/3/4 */
+        g_echo_started = 1u;            /* 首个字符到达后停止保活提示 */
     }
 
     if ((sr & USART_SR_TXE) != 0UL)
@@ -512,44 +550,46 @@ static void usart1_init(void)
 
     /* PA9 = USART1_TX 复用推挽输出 50MHz（0xB），在 GPIOA_CRH[7:4]；
      * PA10 = USART1_RX 输入浮空（0x4），在 GPIOA_CRH[11:8]。
-     * 注意只改这两段，不要动 CRH[3:0] 上已配好的 PA8 蜂鸣器。 */
+     * 只改这两段，不动 CRH[3:0] 上 PA8 的 TIM1_CH1 复用配置。 */
     GPIOA->CRH &= ~(((uint32_t)0xFUL << 4) | ((uint32_t)0xFUL << 8));
     GPIOA->CRH |=  (((uint32_t)0xBUL << 4) | ((uint32_t)0x4UL << 8));
 
-    /* 回响缓冲初始为空；TXEIE 由 tx_push() 在首次写入时打开 */
     g_tx_head = 0UL;
     g_tx_tail = 0UL;
+    g_cmd_head = 0UL;
+    g_cmd_tail = 0UL;
 
     USART1->BRR = USART_BRR_115200;
-    /* 注意这里不含 TXEIE：缓冲为空时不能开发送中断，否则会空转 */
     USART1->CR1 = USART_CR1_UE | USART_CR1_TE | USART_CR1_RE |
                   USART_CR1_RXNEIE;
 
-    /* USART1_IRQn = 37 -> ISER1 bit5 */
     NVIC_ISER1 = (1UL << (USART1_IRQn - 32UL));
 }
 
 /* ---------------- 底层输出 ---------------- */
 
+/* 蜂鸣器：TIM1_CH1 (PA8) 硬件 PWM
+ * 开 -> CCR1 = 18000（50% 方波 2kHz）；关 -> CCR1 = 0（PWM 输出恒低）。
+ * EGR.UG 置位让预装载的 CCR1 立即生效，不等下一个更新事件。
+ */
 static void beep_set(uint8_t on)
 {
     if (on != 0u)
     {
-        GPIOA->BSRR = BEEP_PIN;          /* 立刻给高电平 */
-        g_wave_level = 1u;
-        g_beep_wave = 1u;               /* ISR 每 0.25ms 翻转 -> 2kHz 方波 */
+        TIM1->CCR1 = BEEP_TIM_CCR;
+        g_beep_on = 1u;
     }
     else
     {
-        g_beep_wave = 0u;
-        GPIOA->BRR = BEEP_PIN;           /* 恒低静音 */
+        TIM1->CCR1 = 0UL;
+        g_beep_on = 0u;
     }
+    TIM1->EGR = 1UL;                    /* 立即把新 CCR1 装入影子寄存器 */
 }
 
-/*
- * 共阳极 + CCxP=1（输出极性取反）：
- *   CCR 直接等于亮度（0..255）；CCR = 0 输出恒高，LED 完全熄灭；
- *   CCR = 255 最亮。不使用任何除法，避免 Cortex-M3 上 UDIV 导致 HardFault。
+/* 共阳极 + CCxP=1（输出极性取反）：CCR 直接等于亮度（0..255）
+ * CCR = 0 输出恒高 -> LED 熄灭；CCR = 255 最亮。
+ * 不使用任何除法，避免 Cortex-M3 上 UDIV 导致 HardFault。
  */
 static void set_rgb(uint8_t red, uint8_t green, uint8_t blue)
 {
@@ -558,63 +598,138 @@ static void set_rgb(uint8_t red, uint8_t green, uint8_t blue)
     TIM3->CCR4 = (uint32_t)blue;         /* PB1 / TIM3_CH4 */
 }
 
-/* ---------------- 两个独立开关（由中断请求驱动） ---------------- */
+/* ---------------- 灯与蜂鸣器的开关动作（串口命令与按键共用） ---------------- */
+
+/* 进入/退出 SysTick 中断临界区：只短暂屏蔽 TICKINT，供主循环改灯状态用 */
+static void led_crit_enter(void)
+{
+    SYSTICK->CTRL &= ~SYSTICK_TICKINT;
+}
+
+static void led_crit_exit(void)
+{
+    SYSTICK->CTRL |= SYSTICK_TICKINT;
+}
+
+/* '1' 灯亮：启动「亮 500ms / 灭 500ms」交替，从亮相位（红）开始 */
+static void rgb_on(void)
+{
+    led_crit_enter();                   /* 与 SysTick 中断互斥，避免翻转竞态 */
+    g_led_run = 1u;
+    g_led_lit = 1u;                     /* 立即进入亮相位 */
+    g_led_idx = 0UL;                    /* 红 */
+    set_rgb(rainbow[0][0], rainbow[0][1], rainbow[0][2]);
+    SYSTICK->VAL = 0UL;                 /* 计数器归零，第一个亮相位也是完整 500ms */
+    led_crit_exit();
+}
+
+/* '2' 灯灭：停止交替并强制全灭 */
+static void rgb_off(void)
+{
+    led_crit_enter();
+    g_led_run = 0u;
+    g_led_lit = 0u;
+    set_rgb(0u, 0u, 0u);
+    led_crit_exit();
+}
 
 static void toggle_rgb(void)
 {
-    g_rgb_on = (uint8_t)(g_rgb_on == 0u);
-
-    if (g_rgb_on != 0u)
-    {
-        g_rgb_step = 0UL;
-        g_rgb_t0 = g_ms;
-        g_rgb_hold = COLOR_HOLD_MS;
-        set_rgb(rainbow[0][0], rainbow[0][1], rainbow[0][2]);
-    }
-    else
-    {
-        set_rgb(0u, 0u, 0u);            /* 立刻全灭 */
-    }
+    if (g_led_run != 0u) { rgb_off(); }
+    else                 { rgb_on();  }
 }
 
 static void toggle_beep(void)
 {
-    g_beep_on = (uint8_t)(g_beep_on == 0u);
-    beep_set(g_beep_on);                /* 开 = 持续 2kHz 方波；关 = 恒低 */
+    if (g_beep_on != 0u) { beep_set(0u); }
+    else                 { beep_set(1u); }
 }
 
-/* ---------------- 七彩灯任务（非阻塞状态机） ---------------- */
-
-static void rgb_task(uint32_t now)
+/* '0' 全部关闭：灯灭 + 蜂鸣器停 */
+static void all_off(void)
 {
-    if (g_rgb_on == 0u)
+    rgb_off();
+    beep_set(0u);
+}
+
+/* ---------------- 串口命令解析：1 灯亮 / 2 灯灭 / 3 蜂鸣器响 / 4 蜂鸣器不响 ---------------- */
+
+static void cmd_task(void)
+{
+    uint8_t c;
+
+    while (g_cmd_tail != g_cmd_head)
     {
-        return;
+        c = g_cmd_buf[g_cmd_tail];
+        g_cmd_tail = g_cmd_tail + 1UL;
+        if (g_cmd_tail >= CMD_BUF_SIZE)
+        {
+            g_cmd_tail = 0UL;
+        }
+
+        if (c == (uint8_t)'1')
+        {
+            rgb_on();                   /* 灯亮：亮 500ms / 灭 500ms 交替 */
+        }
+        else if (c == (uint8_t)'2')
+        {
+            rgb_off();                  /* 灯灭：停止交替并全灭 */
+        }
+        else if (c == (uint8_t)'3')
+        {
+            beep_set(1u);               /* 蜂鸣器响：2kHz 持续鸣叫 */
+        }
+        else if (c == (uint8_t)'4')
+        {
+            beep_set(0u);               /* 蜂鸣器停：静音 */
+        }
+        else if (c == (uint8_t)'0')
+        {
+            all_off();                  /* 全部关闭：灯灭 + 蜂鸣器停 */
+        }
+        else
+        {
+            /* 其它字符：RXNE ISR 已原样回显，这里不动作 */
+        }
+    }
+}
+
+/* ---------------- 按键处理：20ms 消抖 + 等松开，非阻塞 ---------------- */
+
+static void key_task(void)
+{
+    if (g_req_k1 != 0u)
+    {
+        g_req_k1 = 0u;
+        delay_systick_ticks(180000UL);  /* 9MHz * 20ms = 180000 */
+        if ((GPIOA->IDR & KEY1_PIN) != 0UL)
+        {
+            toggle_rgb();
+        }
+        g_k1_wait_release = 1u;
+    }
+    if ((g_k1_wait_release != 0u) && ((GPIOA->IDR & KEY1_PIN) == 0UL))
+    {
+        g_k1_wait_release = 0u;
+        EXTI->PR  = EXTI0_LINE;
+        EXTI->IMR |= EXTI0_LINE;        /* 松开后重新武装 */
     }
 
-    if ((uint32_t)(now - g_rgb_t0) < g_rgb_hold)
+    if (g_req_k2 != 0u)
     {
-        return;
+        g_req_k2 = 0u;
+        delay_systick_ticks(180000UL);
+        if ((GPIOC->IDR & KEY2_PIN) != 0UL)
+        {
+            toggle_beep();
+        }
+        g_k2_wait_release = 1u;
     }
-
-    g_rgb_t0 = now;
-    g_rgb_step++;
-    if (g_rgb_step >= RGB_STEPS)
+    if ((g_k2_wait_release != 0u) && ((GPIOC->IDR & KEY2_PIN) == 0UL))
     {
-        g_rgb_step = 0UL;
-    }
-
-    if (g_rgb_step < RAINBOW_COLORS)
-    {
-        set_rgb(rainbow[g_rgb_step][0],
-                rainbow[g_rgb_step][1],
-                rainbow[g_rgb_step][2]);
-        g_rgb_hold = COLOR_HOLD_MS;
-    }
-    else
-    {
-        set_rgb(0u, 0u, 0u);
-        g_rgb_hold = COLOR_OFF_MS;
+        g_k2_wait_release = 0u;
+        EXTI->PR  = EXTI13_LINE;
+        EXTI->IMR |= EXTI13_LINE;
     }
 }
 
@@ -624,15 +739,13 @@ static void gpio_init(void)
 {
     RCC->APB2ENR |= AFIO_EN | GPIOA_EN | GPIOB_EN | GPIOC_EN;
 
-    /* PA0 / K1：输入浮空（CNF=01, MODE=00 = 0x4），在 CRL[3:0]。
-     * 电平由板上 4.7K 下拉唯一决定，不启用内部上下拉以免冲突。 */
+    /* PA0 / K1：输入浮空（CNF=01, MODE=00 = 0x4），在 CRL[3:0] */
     GPIOA->CRL &= ~((uint32_t)0xFUL);
     GPIOA->CRL |=  ((uint32_t)0x4UL);
 
-    /* PA8 蜂鸣器：通用推挽输出 2MHz，初值低（不响），在 CRH[3:0] */
+    /* PA8 / TIM1_CH1（蜂鸣器 PWM）：复用推挽输出 50MHz（0xB），在 CRH[3:0] */
     GPIOA->CRH &= ~((uint32_t)0xFUL);
-    GPIOA->CRH |=  ((uint32_t)0x2UL);
-    GPIOA->BRR = BEEP_PIN;
+    GPIOA->CRH |=  ((uint32_t)0xBUL);
 
     /* PC13 / K2：输入浮空，在 CRH[23:20] */
     GPIOC->CRH &= ~((uint32_t)0xFUL << 20);
@@ -647,6 +760,25 @@ static void gpio_init(void)
     GPIOB->CRL |=  (((uint32_t)0x2UL << 0) |
                     ((uint32_t)0x2UL << 4) |
                     ((uint32_t)0x2UL << 20));
+}
+
+/* TIM1_CH1 (PA8) 输出 2kHz 方波驱动无源蜂鸣器；初始 CCR1=0 静音 */
+static void tim1_beep_init(void)
+{
+    RCC->APB2ENR |= TIM1_EN;
+
+    TIM1->CR1   = 0UL;
+    TIM1->PSC   = 0UL;                  /* 72MHz / 1 = 72MHz 计数 */
+    TIM1->ARR   = BEEP_TIM_ARR;         /* 72MHz / 36000 = 2kHz */
+    TIM1->CCR1  = 0UL;                  /* 静音：PWM 输出恒低 */
+
+    /* CH1：PWM 模式 1（OC1M=110, bit6:4）+ 预装载使能（OC1PE, bit3） */
+    TIM1->CCMR1 = ((uint32_t)6UL << 4) | ((uint32_t)1UL << 3);
+    TIM1->CCER  = ((uint32_t)1UL << 0); /* CC1E=1，高有效 */
+
+    TIM1->BDTR  = ((uint32_t)1UL << 15);/* MOE=1：高级定时器主输出使能，必须置位 */
+    TIM1->EGR   = 1UL;                  /* 产生更新事件，装载 PSC/ARR */
+    TIM1->CR1   = ((uint32_t)1UL << 7) | ((uint32_t)1UL << 0);  /* ARPE | CEN */
 }
 
 static void tim3_pwm_init(void)
@@ -691,25 +823,22 @@ static void rgb_gpio_to_af(void)
 
 static void exti_key_init(void)
 {
-    /* AFIO 时钟必须在写 EXTICR 之前打开 */
     RCC->APB2ENR |= AFIO_EN;
 
     /* EXTI0 <- PA0：EXTICR1[3:0] = 0000 (PA)
-     * EXTI13 <- PC13：EXTICR4[7:4] = 0010 (PC)
-     * 注意 EXTI13 在 EXTICR4 的 bit[7:4]，不是 bit[15:12]。 */
+     * EXTI13 <- PC13：EXTICR4[7:4] = 0010 (PC) */
     AFIO->EXTICR1 &= ~((uint32_t)0xFUL);
     AFIO->EXTICR1 |=  (EXTI_SRC_PA << 0);
 
     AFIO->EXTICR4 &= ~((uint32_t)0xFUL << 4);
     AFIO->EXTICR4 |=  (EXTI_SRC_PC << 4);
 
-    /* 按下为高电平 -> 上升沿触发；关掉下降沿，松开不进中断 */
+    /* 按下为高电平 -> 上升沿触发 */
     EXTI->RTSR |=  EXTI0_LINE | EXTI13_LINE;
     EXTI->FTSR &= ~(EXTI0_LINE | EXTI13_LINE);
     EXTI->IMR  |=  EXTI0_LINE | EXTI13_LINE;
-    EXTI->PR    =  EXTI0_LINE | EXTI13_LINE;   /* 写 1 清残留挂起 */
+    EXTI->PR    =  EXTI0_LINE | EXTI13_LINE;
 
-    /* NVIC 使能：EXTI0 = IRQ6 -> ISER0 bit6；EXTI15_10 = IRQ40 -> ISER1 bit8 */
     NVIC_ISER0 = (1UL << (EXTI0_IRQn & 0x1FUL));
     NVIC_ISER1 = (1UL << ((EXTI15_10_IRQn - 32UL) & 0x1FUL));
 }
@@ -752,60 +881,44 @@ void SystemInit(void)
     }
 }
 
-/* ---------------- 主循环：消费中断标志 + 推进七彩灯 ----------------
- * 串口不在这里做任何事：回响完全由 USART1 中断完成，接收区不会被插入日志。
- */
+/* ---------------- 主循环 ---------------- */
 
 int main(void)
 {
-    uint32_t now;
+    uint32_t tick;
 
-    systick_init_ms();
+    systick_init_500ms();
     gpio_init();
     tim3_pwm_init();
+    tim1_beep_init();
     rgb_gpio_to_af();
     exti_key_init();
     usart1_init();
 
     g_req_k1 = 0u;
     g_req_k2 = 0u;
-    g_k1_ms = 0UL;
-    g_k2_ms = 0UL;
+    g_k1_wait_release = 0u;
+    g_k2_wait_release = 0u;
 
-    g_rgb_step = 0UL;
-    g_rgb_t0 = g_ms;
-    g_rgb_hold = COLOR_HOLD_MS;
-
-    /* 上电默认全关，按一次 K1 / K2 才打开 */
-    g_rgb_on = 0u;
-    g_beep_on = 0u;
+    g_led_run = 0u;
+    g_led_lit = 0u;
+    g_led_idx = 0UL;
     set_rgb(0u, 0u, 0u);
+
+    g_beep_on = 0u;
     beep_set(0u);
 
     g_echo_started = 0u;
-    g_banner_t0 = g_ms;
+    g_banner_tick = 0UL;
 
-    /* 上电主动打印一段提示 + CHAM 型；未通信前每 2s 补一行短提示 */
     uart_print_banner();
 
     while (1)
     {
-        now = g_ms;
+        tick = g_tick500;
 
-        /* 按键检测已完全交给 EXTI 中断，主循环不再读 IDR 轮询 */
-        if (g_req_k1 != 0u)
-        {
-            g_req_k1 = 0u;
-            toggle_rgb();
-        }
-
-        if (g_req_k2 != 0u)
-        {
-            g_req_k2 = 0u;
-            toggle_beep();
-        }
-
-        banner_task(now);
-        rgb_task(now);
+        cmd_task();                     /* 串口命令 1/2/3/4/0 */
+        key_task();                     /* K1/K2 按键 */
+        banner_task(tick);              /* 未通信前每 2s 补一行提示 */
     }
 }
