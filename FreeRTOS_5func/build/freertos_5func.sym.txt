@@ -1,0 +1,708 @@
+
+========================================================================
+
+** ELF Header Information
+
+    File Name: D:/Demo_Code/Output/FreeRTOS_5func/build/freertos_5func.axf
+
+    Machine class: ELFCLASS32 (32-bit)
+    Data encoding: ELFDATA2LSB (Little endian)
+    Header version: EV_CURRENT (Current version)
+    Operating System ABI: none
+    ABI Version: 0
+    File Type: ET_EXEC (Executable) (2)
+    Machine: EM_ARM (ARM)
+
+    Image Entry point: 0x08000265
+    Flags: EF_ARM_HASENTRY (0x05000002)
+
+    ARM ELF revision: 5 (ABI version 2)
+
+    Built with
+    Component: ARM Compiler 5.05 update 2 (build 169) Tool: armasm [4d0f2f]
+    Component: ARM Compiler 5.05 update 2 (build 169) Tool: armcc [4d0f38]
+    Component: ARM Compiler 5.05 update 2 (build 169) Tool: armlink [4d0f33]
+
+    Header size: 52 bytes (0x34)
+    Program header entry size: 32 bytes (0x20)
+    Section header entry size: 40 bytes (0x28)
+
+    Program header entries: 1
+    Section header entries: 16
+
+    Program header offset: 160084 (0x00027154)
+    Section header offset: 160116 (0x00027174)
+
+    Section header string table index: 15
+
+========================================================================
+
+** Program header #0 (PT_LOAD) [PF_X + PF_W + PF_R + PF_ARM_ENTRY]
+    Size : 30228 bytes (15556 bytes in file)
+    Virtual address: 0x08000000 (Alignment 8)
+
+
+========================================================================
+
+** Section #1 'ER_IROM1' (SHT_PROGBITS) [SHF_ALLOC + SHF_EXECINSTR]
+    Size   : 15404 bytes (alignment 4)
+    Address: 0x08000000
+
+
+** Section #2 'RW_IRAM1' (SHT_PROGBITS) [SHF_ALLOC + SHF_WRITE]
+    Size   : 152 bytes (alignment 4)
+    Address: 0x20000000
+
+
+** Section #3 'RW_IRAM1' (SHT_NOBITS) [SHF_ALLOC + SHF_WRITE]
+    Size   : 14672 bytes (alignment 8)
+    Address: 0x20000098
+
+
+** Section #4 '.debug_abbrev' (SHT_PROGBITS)
+    Size   : 1476 bytes
+
+
+** Section #5 '.debug_frame' (SHT_PROGBITS)
+    Size   : 4332 bytes
+
+
+** Section #6 '.debug_info' (SHT_PROGBITS)
+    Size   : 37300 bytes
+
+
+** Section #7 '.debug_line' (SHT_PROGBITS)
+    Size   : 19384 bytes
+
+
+** Section #8 '.debug_loc' (SHT_PROGBITS)
+    Size   : 11832 bytes
+
+
+** Section #9 '.debug_macinfo' (SHT_PROGBITS)
+    Size   : 48676 bytes
+
+
+** Section #10 '.debug_pubnames' (SHT_PROGBITS)
+    Size   : 2623 bytes
+
+
+** Section #11 '.symtab' (SHT_SYMTAB)
+    Size   : 8272 bytes (alignment 4)
+    String table #12 '.strtab'
+    Last local symbol no. 256
+
+    Symbol table .symtab (516 symbols, 256 local)
+
+      #  Symbol Name                Value      Bind  Sec  Type  Vis  Size
+    ========================================================================
+
+      1  $d.realdata                0x08000000   Lc    1   --   De 
+      2  $t                         0x08000130   Lc    1   --   De 
+      3  $d                         0x08000164   Lc    1   --   De 
+      4  $t                         0x0800016c   Lc    1   --   De 
+      5  $d                         0x080001ec   Lc    1   --   De 
+      6  $t                         0x080001f0   Lc    1   --   De 
+      7  $d                         0x0800020c   Lc    1   --   De 
+      8  $t                         0x08000210   Lc    1   --   De 
+      9  $d                         0x08000258   Lc    1   --   De 
+     10  $t                         0x0800025c   Lc    1   --   De 
+     11  $d                         0x0800028a   Lc    1   --   De 
+     12  $t                         0x080002a4   Lc    1   --   De 
+     13  $d                         0x0800068a   Lc    1   --   De 
+     14  $t                         0x080007bc   Lc    1   --   De 
+     15  $d                         0x08000a5a   Lc    1   --   De 
+     16  $t                         0x08000c24   Lc    1   --   De 
+     17  $d                         0x0800102c   Lc    1   --   De 
+     18  $t                         0x08001178   Lc    1   --   De 
+     19  $d                         0x0800130e   Lc    1   --   De 
+     20  $t                         0x08001368   Lc    1   --   De 
+     21  $d                         0x0800176c   Lc    1   --   De 
+     22  $t                         0x08001778   Lc    1   --   De 
+     23  $d                         0x08001bb4   Lc    1   --   De 
+     24  $t                         0x08001bc0   Lc    1   --   De 
+     25  $d                         0x08001fb8   Lc    1   --   De 
+     26  $t                         0x08001fd0   Lc    1   --   De 
+     27  $d                         0x080023fa   Lc    1   --   De 
+     28  $t                         0x08002400   Lc    1   --   De 
+     29  $d                         0x08002410   Lc    1   --   De 
+     30  $t                         0x0800241c   Lc    1   --   De 
+     31  $d                         0x08002550   Lc    1   --   De 
+     32  $t                         0x08002556   Lc    1   --   De 
+     33  $d                         0x0800286e   Lc    1   --   De 
+     34  $t                         0x0800287c   Lc    1   --   De 
+     35  $d                         0x08002924   Lc    1   --   De 
+     36  $t                         0x08002928   Lc    1   --   De 
+     37  $d                         0x08002dd8   Lc    1   --   De 
+     38  $t                         0x08002ddc   Lc    1   --   De 
+     39  $d                         0x08003398   Lc    1   --   De 
+     40  $t                         0x0800339c   Lc    1   --   De 
+     41  $d                         0x08003746   Lc    1   --   De 
+     42  $t                         0x08003754   Lc    1   --   De 
+     43  $d                         0x0800393c   Lc    1   --   De 
+     44  $t                         0x08003950   Lc    1   --   De 
+     45  $d                         0x08003b30   Lc    1   --   De 
+     46  $t                         0x08003b34   Lc    1   --   De 
+     47  $d                         0x08003b3c   Lc    1   --   De 
+     48  $t                         0x08003b40   Lc    1   --   De 
+     49  $d.realdata                0x08003b42   Lc    1   --   De 
+     50  $d.realdata                0x20000000   Lc    2   --   De 
+     51  D:/Demo_Code/Output/FreeRTOS_5func/startup_stm32f10x_hd.s
+                                    0x00000000   Lc  Abs  File  De 
+     52  STACK                      0x200035e8   Lc    3  Sect  De   0x400
+     53  Stack_Mem                  0x200035e8   Lc    3  Data  De   0x400
+     54  __initial_sp               0x200039e8   Lc    3  Data  De 
+     55  HEAP                       0x200033e8   Lc    3  Sect  De   0x200
+     56  Heap_Mem                   0x200033e8   Lc    3  Data  De   0x200
+     57  RESET                      0x08000000   Lc    1  Sect  De   0x130
+     58  .text                      0x08000264   Lc    1  Sect  De   0x40
+     59  D:/Demo_Code/Output/FreeRTOS_5func/main.c
+                                    0x00000000   Lc  Abs  File  De 
+     60  .text                      0x080002a4   Lc    1  Sect  De 
+     61  uart_print_banner          0x08000657   Lc    1  Code  De   0x1c0
+     62  dht_measure_level          0x08000c2f   Lc    1  Code  De   0x62
+     63  dht11_read                 0x08000c91   Lc    1  Code  De   0xf4
+     64  classroom_sample           0x08000d85   Lc    1  Code  De   0xba
+     65  AppTaskCreate              0x08000e69   Lc    1  Code  De   0x14a
+     66  tx_push                    0x08000fe5   Lc    1  Code  De   0x1e
+     67  gpio_init                  0x08001003   Lc    1  Code  De   0x1aa
+     68  tim3_pwm_init              0x080011ad   Lc    1  Code  De   0x6c
+     69  exti_key_init              0x08001219   Lc    1  Code  De   0x6e
+     70  dht_select                 0x08001287   Lc    1  Code  De   0x14
+     71  dht_print_value            0x0800129b   Lc    1  Code  De   0x74
+     72  .bss                       0x20000098   Lc    3  Sect  De   0x214
+     73  g_tx_buf                   0x200000ac   Lc    3  Data  De   0x200
+     74  .constdata                 0x08003b42   Lc    1  Sect  De   0x86
+     75  sos_seq                    0x08003b58   Lc    1  Data  De   0x70
+     76  .conststring               0x08003bc8   Lc    1  Sect  De   0x41
+     77  .data                      0x20000000   Lc    2  Sect  De   0x30
+     78  s_dht_sel                  0x20000001   Lc    2  Data  De   0x1
+     79  s_dht_shown_sel            0x20000002   Lc    2  Data  De   0x1
+     80  AppTaskCreate_Handle       0x2000001c   Lc    2  Data  De   0x4
+     81  g_tx_head                  0x20000020   Lc    2  Data  De   0x4
+     82  g_tx_tail                  0x20000024   Lc    2  Data  De   0x4
+     83  s_dht_mask                 0x20000028   Lc    2  Data  De   0x4
+     84  s_dht_shift                0x2000002c   Lc    2  Data  De   0x4
+     85  D:/Demo_Code/Output/FreeRTOS_5func/FreeRTOS/tasks.c
+                                    0x00000000   Lc  Abs  File  De 
+     86  .text                      0x08001368   Lc    1  Sect  De 
+     87  prvAddNewTaskToReadyList   0x08001369   Lc    1  Code  De   0xe2
+     88  prvAddCurrentTaskToDelayedList
+                                    0x080017cf   Lc    1  Code  De   0x86
+     89  prvCheckTasksWaitingTermination
+                                    0x08001b89   Lc    1  Code  De   0x44
+     90  prvIdleTask                0x08001bcd   Lc    1  Code  De   0x1e
+     91  prvInitialiseNewTask       0x0800283b   Lc    1  Code  De   0xbe
+     92  prvDeleteTCB               0x080028f9   Lc    1  Code  De   0x14
+     93  prvResetNextTaskUnblockTime
+                                    0x0800290d   Lc    1  Code  De   0x18
+     94  .bss                       0x200002ac   Lc    3  Sect  De   0xdc
+     95  pxReadyTasksLists          0x200002ac   Lc    3  Data  De   0x78
+     96  xDelayedTaskList1          0x20000324   Lc    3  Data  De   0x14
+     97  xDelayedTaskList2          0x20000338   Lc    3  Data  De   0x14
+     98  xPendingReadyList          0x2000034c   Lc    3  Data  De   0x14
+     99  xTasksWaitingTermination   0x20000360   Lc    3  Data  De   0x14
+    100  xSuspendedTaskList         0x20000374   Lc    3  Data  De   0x14
+    101  .data                      0x20000030   Lc    2  Sect  De   0x40
+    102  uxDeletedTasksWaitingCleanUp
+                                    0x20000034   Lc    2  Data  De   0x4
+    103  uxCurrentNumberOfTasks     0x20000038   Lc    2  Data  De   0x4
+    104  xTickCount                 0x2000003c   Lc    2  Data  De   0x4
+    105  uxTopReadyPriority         0x20000040   Lc    2  Data  De   0x4
+    106  xSchedulerRunning          0x20000044   Lc    2  Data  De   0x4
+    107  xPendedTicks               0x20000048   Lc    2  Data  De   0x4
+    108  xYieldPendings             0x2000004c   Lc    2  Data  De   0x4
+    109  xNumOfOverflows            0x20000050   Lc    2  Data  De   0x4
+    110  uxTaskNumber               0x20000054   Lc    2  Data  De   0x4
+    111  xNextTaskUnblockTime       0x20000058   Lc    2  Data  De   0x4
+    112  uxTopUsedPriority          0x2000005c   Lc    2  Data  De   0x4
+    113  uxSchedulerSuspended       0x20000060   Lc    2  Data  De   0x4
+    114  pxDelayedTaskList          0x20000064   Lc    2  Data  De   0x4
+    115  pxOverflowDelayedTaskList  0x20000068   Lc    2  Data  De   0x4
+    116  xIdleTaskHandles           0x2000006c   Lc    2  Data  De   0x4
+    117  D:/Demo_Code/Output/FreeRTOS_5func/FreeRTOS/queue.c
+                                    0x00000000   Lc  Abs  File  De 
+    118  .text                      0x08002928   Lc    1  Sect  De 
+    119  prvQueueMulWillOverflow    0x08002929   Lc    1  Code  De   0x26
+    120  prvUnlockQueue             0x08002a41   Lc    1  Code  De   0x6a
+    121  prvCopyDataToQueue         0x08002aab   Lc    1  Code  De   0x6c
+    122  prvCopyDataFromQueue       0x08002df5   Lc    1  Code  De   0x26
+    123  prvIsQueueEmpty            0x0800337f   Lc    1  Code  De   0x1a
+    124  D:/Demo_Code/Output/FreeRTOS_5func/FreeRTOS/list.c
+                                    0x00000000   Lc  Abs  File  De 
+    125  .text                      0x0800339c   Lc    1  Sect  De 
+    126  D:/Demo_Code/Output/FreeRTOS_5func/FreeRTOS/heap_4.c
+                                    0x00000000   Lc  Abs  File  De 
+    127  .text                      0x08003424   Lc    1  Sect  De 
+    128  prvHeapInit                0x0800369d   Lc    1  Code  De   0x3e
+    129  prvInsertBlockIntoFreeList 0x080036db   Lc    1  Code  De   0x6c
+    130  .bss                       0x20000388   Lc    3  Sect  De   0x3000
+    131  ucHeap                     0x20000388   Lc    3  Data  De   0x3000
+    132  .data                      0x20000070   Lc    2  Sect  De   0x1c
+    133  pxEnd                      0x20000070   Lc    2  Data  De   0x4
+    134  xFreeBytesRemaining        0x20000074   Lc    2  Data  De   0x4
+    135  xMinimumEverFreeBytesRemaining
+                                    0x20000078   Lc    2  Data  De   0x4
+    136  xNumberOfSuccessfulAllocations
+                                    0x2000007c   Lc    2  Data  De   0x4
+    137  xNumberOfSuccessfulFrees   0x20000080   Lc    2  Data  De   0x4
+    138  xStart                     0x20000084   Lc    2  Data  De   0x8
+    139  D:\Demo_Code\Output\FreeRTOS_5func\FreeRTOS\port.c
+                                    0x00000000   Lc  Abs  File  De 
+    140  .emb_text                  0x080001cc   Lc    1  Sect  De   0x96
+    141  D:/Demo_Code/Output/FreeRTOS_5func/FreeRTOS/port.c
+                                    0x00000000   Lc  Abs  File  De 
+    142  .text                      0x08003754   Lc    1  Sect  De 
+    143  prvTaskExitError           0x08003755   Lc    1  Code  De   0x24
+    144  .data                      0x2000008c   Lc    2  Sect  De   0xc
+    145  ucMaxSysCallPriority       0x2000008c   Lc    2  Data  De   0x1
+    146  uxCriticalNesting          0x20000090   Lc    2  Data  De   0x4
+    147  ulMaxPRIGROUPValue         0x20000094   Lc    2  Data  De   0x4
+    148  dc.s                       0x00000000   Lc  Abs  File  De 
+    149  ../clib/memcpset.s         0x00000000   Lc  Abs  File  De 
+    150  .text                      0x08003950   Lc    1  Sect  De   0x8a
+    151  ../clib/memcpset.s         0x00000000   Lc  Abs  File  De 
+    152  .text                      0x080039da   Lc    1  Sect  De   0x44
+    153  ../clib/memcpset.s         0x00000000   Lc  Abs  File  De 
+    154  .text                      0x08003a1e   Lc    1  Sect  De   0x4e
+    155  ../clib/heapaux.c          0x00000000   Lc  Abs  File  De 
+    156  .text                      0x08003a6c   Lc    1  Sect  De 
+    157  ../clib/angel/startup.s    0x00000000   Lc  Abs  File  De 
+    158  !!!main                    0x08000130   Lc    1  Sect  De   0x8
+    159  ../clib/angel/kernel.s     0x00000000   Lc  Abs  File  De 
+    160  .ARM.Collect$$rtentry$$00000000
+                                    0x080001ac   Lc    1  Sect  De 
+    161  ../clib/memcpset.s         0x00000000   Lc  Abs  File  De 
+    162  .text                      0x08003a72   Lc    1  Sect  De   0x64
+    163  ../clib/angel/kernel.s     0x00000000   Lc  Abs  File  De 
+    164  .ARM.Collect$$rtentry$$00000002
+                                    0x080001ac   Lc    1  Sect  De 
+    165  .ARM.Collect$$rtentry$$00000009
+                                    0x080001b2   Lc    1  Sect  De 
+    166  .ARM.Collect$$rtentry$$0000000A
+                                    0x080001b2   Lc    1  Sect  De   0x4
+    167  .ARM.Collect$$rtentry$$0000000C
+                                    0x080001b6   Lc    1  Sect  De 
+    168  .ARM.Collect$$rtentry$$0000000D
+                                    0x080001b6   Lc    1  Sect  De   0x8
+    169  ../clib/angel/kernel.s     0x00000000   Lc  Abs  File  De 
+    170  .ARM.Collect$$rtentry$$00000004
+                                    0x080001ac   Lc    1  Sect  De   0x6
+    171  ../clib/angel/sys.s        0x00000000   Lc  Abs  File  De 
+    172  .text                      0x08003ad6   Lc    1  Sect  De   0x4a
+    173  ../clib/stdlib.c           0x00000000   Lc  Abs  File  De 
+    174  .text                      0x08003b20   Lc    1  Sect  De 
+    175  ../clib/angel/boardlib.s   0x00000000   Lc  Abs  File  De 
+    176  ../clib/angel/boardlib.s   0x00000000   Lc  Abs  File  De 
+    177  ../clib/angel/boardlib.s   0x00000000   Lc  Abs  File  De 
+    178  ../clib/libinit.s          0x00000000   Lc  Abs  File  De 
+    179  .ARM.Collect$$libinit$$00000000
+                                    0x080001a4   Lc    1  Sect  De   0x2
+    180  ../clib/angel/sys.s        0x00000000   Lc  Abs  File  De 
+    181  .text                      0x08003b2c   Lc    1  Sect  De   0x8
+    182  .bss                       0x20003388   Lc    3  Sect  De   0x60
+    183  ../clib/angel/kernel.s     0x00000000   Lc  Abs  File  De 
+    184  .ARM.Collect$$rtexit$$00000000
+                                    0x080001be   Lc    1  Sect  De   0x2
+    185  ../clib/libinit.s          0x00000000   Lc  Abs  File  De 
+    186  .ARM.Collect$$libinit$$00000002
+                                    0x080001a6   Lc    1  Sect  De 
+    187  .ARM.Collect$$libinit$$00000004
+                                    0x080001a6   Lc    1  Sect  De 
+    188  .ARM.Collect$$libinit$$0000000A
+                                    0x080001a6   Lc    1  Sect  De 
+    189  .ARM.Collect$$libinit$$0000000C
+                                    0x080001a6   Lc    1  Sect  De 
+    190  .ARM.Collect$$libinit$$0000000E
+                                    0x080001a6   Lc    1  Sect  De 
+    191  .ARM.Collect$$libinit$$00000011
+                                    0x080001a6   Lc    1  Sect  De 
+    192  .ARM.Collect$$libinit$$00000013
+                                    0x080001a6   Lc    1  Sect  De 
+    193  .ARM.Collect$$libinit$$00000015
+                                    0x080001a6   Lc    1  Sect  De 
+    194  .ARM.Collect$$libinit$$00000017
+                                    0x080001a6   Lc    1  Sect  De 
+    195  .ARM.Collect$$libinit$$00000019
+                                    0x080001a6   Lc    1  Sect  De 
+    196  .ARM.Collect$$libinit$$0000001B
+                                    0x080001a6   Lc    1  Sect  De 
+    197  .ARM.Collect$$libinit$$0000001D
+                                    0x080001a6   Lc    1  Sect  De 
+    198  .ARM.Collect$$libinit$$0000001F
+                                    0x080001a6   Lc    1  Sect  De 
+    199  .ARM.Collect$$libinit$$00000021
+                                    0x080001a6   Lc    1  Sect  De 
+    200  .ARM.Collect$$libinit$$00000023
+                                    0x080001a6   Lc    1  Sect  De 
+    201  .ARM.Collect$$libinit$$00000025
+                                    0x080001a6   Lc    1  Sect  De 
+    202  .ARM.Collect$$libinit$$0000002C
+                                    0x080001a6   Lc    1  Sect  De 
+    203  .ARM.Collect$$libinit$$0000002E
+                                    0x080001a6   Lc    1  Sect  De 
+    204  .ARM.Collect$$libinit$$00000030
+                                    0x080001a6   Lc    1  Sect  De 
+    205  .ARM.Collect$$libinit$$00000032
+                                    0x080001a6   Lc    1  Sect  De 
+    206  .ARM.Collect$$libinit$$00000033
+                                    0x080001a6   Lc    1  Sect  De   0x2
+    207  ../clib/angel/kernel.s     0x00000000   Lc  Abs  File  De 
+    208  .ARM.Collect$$rtexit$$00000002
+                                    0x080001c0   Lc    1  Sect  De 
+    209  .ARM.Collect$$rtexit$$00000003
+                                    0x080001c0   Lc    1  Sect  De   0x4
+    210  .ARM.Collect$$rtexit$$00000004
+                                    0x080001c4   Lc    1  Sect  De   0x6
+    211  ../clib/armsys.c           0x00000000   Lc  Abs  File  De 
+    212  ../clib/armsys.c           0x00000000   Lc  Abs  File  De 
+    213  ../fplib/fpinit.s          0x00000000   Lc  Abs  File  De 
+    214  ../clib/angel/sysapp.c     0x00000000   Lc  Abs  File  De 
+    215  .text                      0x08003b34   Lc    1  Sect  De 
+    216  ../clib/angel/boardlib.s   0x00000000   Lc  Abs  File  De 
+    217  ../clib/armsys.c           0x00000000   Lc  Abs  File  De 
+    218  ../clib/armsys.c           0x00000000   Lc  Abs  File  De 
+    219  ../clib/libinit.s          0x00000000   Lc  Abs  File  De 
+    220  .ARM.Collect$$libshutdown$$00000000
+                                    0x080001a8   Lc    1  Sect  De   0x2
+    221  ../clib/angel/sysapp.c     0x00000000   Lc  Abs  File  De 
+    222  ../clib/angel/sys.s        0x00000000   Lc  Abs  File  De 
+    223  .text                      0x08003b40   Lc    1  Sect  De   0x2
+    224  ../clib/angel/sys.s        0x00000000   Lc  Abs  File  De 
+    225  .text                      0x08003b42   Lc    1  Sect  De 
+    226  ../clib/heapalloc.c        0x00000000   Lc  Abs  File  De 
+    227  ../clib/signal.c           0x00000000   Lc  Abs  File  De 
+    228  ../clib/signal.c           0x00000000   Lc  Abs  File  De 
+    229  ../clib/libinit.s          0x00000000   Lc  Abs  File  De 
+    230  .ARM.Collect$$libshutdown$$00000003
+                                    0x080001aa   Lc    1  Sect  De 
+    231  .ARM.Collect$$libshutdown$$00000006
+                                    0x080001aa   Lc    1  Sect  De 
+    232  .ARM.Collect$$libshutdown$$00000009
+                                    0x080001aa   Lc    1  Sect  De 
+    233  .ARM.Collect$$libshutdown$$0000000B
+                                    0x080001aa   Lc    1  Sect  De 
+    234  .ARM.Collect$$libshutdown$$0000000E
+                                    0x080001aa   Lc    1  Sect  De 
+    235  .ARM.Collect$$libshutdown$$0000000F
+                                    0x080001aa   Lc    1  Sect  De   0x2
+    236  ../clib/angel/rt.s         0x00000000   Lc  Abs  File  De 
+    237  ../clib/signal.c           0x00000000   Lc  Abs  File  De 
+    238  ../clib/signal.c           0x00000000   Lc  Abs  File  De 
+    239  ../clib/signal.c           0x00000000   Lc  Abs  File  De 
+    240  ../clib/signal.c           0x00000000   Lc  Abs  File  De 
+    241  ../clib/angel/sysapp.c     0x00000000   Lc  Abs  File  De 
+    242  ../clib/signal.s           0x00000000   Lc  Abs  File  De 
+    243  ../clib/signal.c           0x00000000   Lc  Abs  File  De 
+    244  ../clib/signal.c           0x00000000   Lc  Abs  File  De 
+    245  ../clib/signal.c           0x00000000   Lc  Abs  File  De 
+    246  ../clib/signal.c           0x00000000   Lc  Abs  File  De 
+    247  ../clib/signal.c           0x00000000   Lc  Abs  File  De 
+    248  ../clib/signal.c           0x00000000   Lc  Abs  File  De 
+    249  ../clib/signal.c           0x00000000   Lc  Abs  File  De 
+    250  ../clib/signal.c           0x00000000   Lc  Abs  File  De 
+    251  ../clib/angel/scatter.s    0x00000000   Lc  Abs  File  De 
+    252  !!!scatter                 0x08000138   Lc    1  Sect  De   0x34
+    253  ../clib/angel/handlers.s   0x00000000   Lc  Abs  File  De 
+    254  !!handler_copy             0x0800016c   Lc    1  Sect  De   0x1a
+    255  ../clib/angel/handlers.s   0x00000000   Lc  Abs  File  De 
+    256  !!handler_zi               0x08000188   Lc    1  Sect  De   0x1c
+    257  BuildAttributes$$THM_ISAv4$P$D$K$B$S$PE$A:L22UL41UL21$X:L11$S22US41US21$IEEE1$IW$~IW$USESV6$~STKCKD$USESV7$~SHL$OSPACE$ROPI$EBA8$UX$STANDARDLIB$REQ8$PRES8$EABIv2
+                                    0x00000000   Gb  Abs   --   Hi 
+    258  __ARM_use_no_argv          0x00000000   Gb  Abs   --   Hi 
+    259  __Vectors_Size             0x00000130   Gb  Abs   --   Hi 
+    260  __Vectors                  0x08000000   Gb    1  Data  Hi   0x4
+    261  __Vectors_End              0x08000130   Gb    1  Data  Hi 
+    262  __main                     0x08000131   Gb    1  Code  Hi   0x8
+    263  __scatterload              0x08000139   Gb    1  Code  Hi 
+    264  __scatterload_rt2          0x08000139   Gb    1  Code  Hi   0x2c
+    265  __scatterload_rt2_thumb_only
+                                    0x08000139   Gb    1  Code  Hi 
+    266  __scatterload_null         0x08000147   Gb    1  Code  Hi 
+    267  __scatterload_copy         0x0800016d   Gb    1  Code  Hi   0x1a
+    268  __scatterload_zeroinit     0x08000189   Gb    1  Code  Hi   0x1c
+    269  __rt_lib_init              0x080001a5   Gb    1  Code  De 
+    270  __rt_lib_init_alloca_1     0x080001a7   Gb    1  Code  Hi 
+    271  __rt_lib_init_argv_1       0x080001a7   Gb    1  Code  Hi 
+    272  __rt_lib_init_atexit_1     0x080001a7   Gb    1  Code  Hi 
+    273  __rt_lib_init_clock_1      0x080001a7   Gb    1  Code  Hi 
+    274  __rt_lib_init_cpp_1        0x080001a7   Gb    1  Code  Hi 
+    275  __rt_lib_init_exceptions_1 0x080001a7   Gb    1  Code  Hi 
+    276  __rt_lib_init_fp_1         0x080001a7   Gb    1  Code  Hi 
+    277  __rt_lib_init_fp_trap_1    0x080001a7   Gb    1  Code  Hi 
+    278  __rt_lib_init_getenv_1     0x080001a7   Gb    1  Code  Hi 
+    279  __rt_lib_init_heap_1       0x080001a7   Gb    1  Code  Hi 
+    280  __rt_lib_init_lc_collate_1 0x080001a7   Gb    1  Code  Hi 
+    281  __rt_lib_init_lc_ctype_1   0x080001a7   Gb    1  Code  Hi 
+    282  __rt_lib_init_lc_monetary_1
+                                    0x080001a7   Gb    1  Code  Hi 
+    283  __rt_lib_init_lc_numeric_1 0x080001a7   Gb    1  Code  Hi 
+    284  __rt_lib_init_lc_time_1    0x080001a7   Gb    1  Code  Hi 
+    285  __rt_lib_init_preinit_1    0x080001a7   Gb    1  Code  Hi 
+    286  __rt_lib_init_rand_1       0x080001a7   Gb    1  Code  Hi 
+    287  __rt_lib_init_return       0x080001a7   Gb    1  Code  Hi 
+    288  __rt_lib_init_signal_1     0x080001a7   Gb    1  Code  Hi 
+    289  __rt_lib_init_stdio_1      0x080001a7   Gb    1  Code  Hi 
+    290  __rt_lib_init_user_alloc_1 0x080001a7   Gb    1  Code  Hi 
+    291  __rt_lib_shutdown          0x080001a9   Gb    1  Code  De 
+    292  __rt_lib_shutdown_fp_trap_1
+                                    0x080001ab   Gb    1  Code  Hi 
+    293  __rt_lib_shutdown_heap_1   0x080001ab   Gb    1  Code  Hi 
+    294  __rt_lib_shutdown_return   0x080001ab   Gb    1  Code  Hi 
+    295  __rt_lib_shutdown_signal_1 0x080001ab   Gb    1  Code  Hi 
+    296  __rt_lib_shutdown_stdio_1  0x080001ab   Gb    1  Code  Hi 
+    297  __rt_lib_shutdown_user_alloc_1
+                                    0x080001ab   Gb    1  Code  Hi 
+    298  __rt_entry                 0x080001ad   Gb    1  Code  Hi 
+    299  __rt_entry_presh_1         0x080001ad   Gb    1  Code  Hi 
+    300  __rt_entry_sh              0x080001ad   Gb    1  Code  Hi 
+    301  __rt_entry_li              0x080001b3   Gb    1  Code  Hi 
+    302  __rt_entry_postsh_1        0x080001b3   Gb    1  Code  Hi 
+    303  __rt_entry_main            0x080001b7   Gb    1  Code  Hi 
+    304  __rt_entry_postli_1        0x080001b7   Gb    1  Code  Hi 
+    305  __rt_exit                  0x080001bf   Gb    1  Code  De 
+    306  __rt_exit_ls               0x080001c1   Gb    1  Code  Hi 
+    307  __rt_exit_prels_1          0x080001c1   Gb    1  Code  Hi 
+    308  __rt_exit_exit             0x080001c5   Gb    1  Code  Hi 
+    309  SVC_Handler                0x080001cd   Gb    1  Code  Hi   0x20
+    310  __asm___6_port_c_39a90d8d__prvStartFirstTask
+                                    0x080001f1   Gb    1  Code  Hi   0x1c
+    311  PendSV_Handler             0x08000211   Gb    1  Code  Hi   0x48
+    312  vPortGetIPSR               0x0800025d   Gb    1  Code  Hi   0x6
+    313  Reset_Handler              0x08000265   Wk    1  Code  Hi   0x8
+    314  NMI_Handler                0x0800026d   Wk    1  Code  Hi   0x2
+    315  HardFault_Handler          0x0800026f   Wk    1  Code  Hi   0x2
+    316  MemManage_Handler          0x08000271   Wk    1  Code  Hi   0x2
+    317  BusFault_Handler           0x08000273   Wk    1  Code  Hi   0x2
+    318  UsageFault_Handler         0x08000275   Wk    1  Code  Hi   0x2
+    319  DebugMon_Handler           0x08000279   Wk    1  Code  Hi   0x2
+    320  ADC1_2_IRQHandler          0x0800027f   Wk    1  Code  Hi 
+    321  ADC3_IRQHandler            0x0800027f   Wk    1  Code  Hi 
+    322  CAN1_RX1_IRQHandler        0x0800027f   Wk    1  Code  Hi 
+    323  CAN1_SCE_IRQHandler        0x0800027f   Wk    1  Code  Hi 
+    324  DMA1_Channel1_IRQHandler   0x0800027f   Wk    1  Code  Hi 
+    325  DMA1_Channel2_IRQHandler   0x0800027f   Wk    1  Code  Hi 
+    326  DMA1_Channel3_IRQHandler   0x0800027f   Wk    1  Code  Hi 
+    327  DMA1_Channel4_IRQHandler   0x0800027f   Wk    1  Code  Hi 
+    328  DMA1_Channel5_IRQHandler   0x0800027f   Wk    1  Code  Hi 
+    329  DMA1_Channel6_IRQHandler   0x0800027f   Wk    1  Code  Hi 
+    330  DMA1_Channel7_IRQHandler   0x0800027f   Wk    1  Code  Hi 
+    331  DMA2_Channel1_IRQHandler   0x0800027f   Wk    1  Code  Hi 
+    332  DMA2_Channel2_IRQHandler   0x0800027f   Wk    1  Code  Hi 
+    333  DMA2_Channel3_IRQHandler   0x0800027f   Wk    1  Code  Hi 
+    334  DMA2_Channel4_5_IRQHandler 0x0800027f   Wk    1  Code  Hi 
+    335  EXTI1_IRQHandler           0x0800027f   Wk    1  Code  Hi 
+    336  EXTI2_IRQHandler           0x0800027f   Wk    1  Code  Hi 
+    337  EXTI3_IRQHandler           0x0800027f   Wk    1  Code  Hi 
+    338  EXTI4_IRQHandler           0x0800027f   Wk    1  Code  Hi 
+    339  EXTI9_5_IRQHandler         0x0800027f   Wk    1  Code  Hi 
+    340  FLASH_IRQHandler           0x0800027f   Wk    1  Code  Hi 
+    341  FSMC_IRQHandler            0x0800027f   Wk    1  Code  Hi 
+    342  I2C1_ER_IRQHandler         0x0800027f   Wk    1  Code  Hi 
+    343  I2C1_EV_IRQHandler         0x0800027f   Wk    1  Code  Hi 
+    344  I2C2_ER_IRQHandler         0x0800027f   Wk    1  Code  Hi 
+    345  I2C2_EV_IRQHandler         0x0800027f   Wk    1  Code  Hi 
+    346  PVD_IRQHandler             0x0800027f   Wk    1  Code  Hi 
+    347  RCC_IRQHandler             0x0800027f   Wk    1  Code  Hi 
+    348  RTCAlarm_IRQHandler        0x0800027f   Wk    1  Code  Hi 
+    349  RTC_IRQHandler             0x0800027f   Wk    1  Code  Hi 
+    350  SDIO_IRQHandler            0x0800027f   Wk    1  Code  Hi 
+    351  SPI1_IRQHandler            0x0800027f   Wk    1  Code  Hi 
+    352  SPI2_IRQHandler            0x0800027f   Wk    1  Code  Hi 
+    353  SPI3_IRQHandler            0x0800027f   Wk    1  Code  Hi 
+    354  TAMPER_IRQHandler          0x0800027f   Wk    1  Code  Hi 
+    355  TIM1_BRK_IRQHandler        0x0800027f   Wk    1  Code  Hi 
+    356  TIM1_CC_IRQHandler         0x0800027f   Wk    1  Code  Hi 
+    357  TIM1_TRG_COM_IRQHandler    0x0800027f   Wk    1  Code  Hi 
+    358  TIM1_UP_IRQHandler         0x0800027f   Wk    1  Code  Hi 
+    359  TIM2_IRQHandler            0x0800027f   Wk    1  Code  Hi 
+    360  TIM3_IRQHandler            0x0800027f   Wk    1  Code  Hi 
+    361  TIM4_IRQHandler            0x0800027f   Wk    1  Code  Hi 
+    362  TIM5_IRQHandler            0x0800027f   Wk    1  Code  Hi 
+    363  TIM6_IRQHandler            0x0800027f   Wk    1  Code  Hi 
+    364  TIM7_IRQHandler            0x0800027f   Wk    1  Code  Hi 
+    365  TIM8_BRK_IRQHandler        0x0800027f   Wk    1  Code  Hi 
+    366  TIM8_CC_IRQHandler         0x0800027f   Wk    1  Code  Hi 
+    367  TIM8_TRG_COM_IRQHandler    0x0800027f   Wk    1  Code  Hi 
+    368  TIM8_UP_IRQHandler         0x0800027f   Wk    1  Code  Hi 
+    369  UART4_IRQHandler           0x0800027f   Wk    1  Code  Hi 
+    370  UART5_IRQHandler           0x0800027f   Wk    1  Code  Hi 
+    371  USART2_IRQHandler          0x0800027f   Wk    1  Code  Hi 
+    372  USART3_IRQHandler          0x0800027f   Wk    1  Code  Hi 
+    373  USBWakeUp_IRQHandler       0x0800027f   Wk    1  Code  Hi 
+    374  USB_HP_CAN1_TX_IRQHandler  0x0800027f   Wk    1  Code  Hi 
+    375  USB_LP_CAN1_RX0_IRQHandler 0x0800027f   Wk    1  Code  Hi 
+    376  WWDG_IRQHandler            0x0800027f   Wk    1  Code  Hi 
+    377  __user_initial_stackheap   0x08000281   Gb    1  Code  Hi 
+    378  SystemInit                 0x080002a5   Gb    1  Code  Hi   0x7e
+    379  dwt_init                   0x08000323   Gb    1  Code  Hi   0x1a
+    380  dwt_cycles                 0x0800033d   Gb    1  Code  Hi   0x6
+    381  bsp_init                   0x08000343   Gb    1  Code  Hi   0xb0
+    382  rgb_set                    0x080003f3   Gb    1  Code  Hi   0x32
+    383  beep_set                   0x08000425   Gb    1  Code  Hi   0x3e
+    384  uart_puts                  0x08000463   Gb    1  Code  Hi   0x2a
+    385  uart_put_u8                0x0800048d   Gb    1  Code  Hi   0x30
+    386  USART1_IRQHandler          0x080004bd   Gb    1  Code  Hi   0x74
+    387  EXTI0_IRQHandler           0x08000531   Gb    1  Code  Hi   0x48
+    388  EXTI15_10_IRQHandler       0x08000579   Gb    1  Code  Hi   0x4c
+    389  task_key                   0x080005c5   Gb    1  Code  Hi   0x92
+    390  task_uart                  0x08000817   Gb    1  Code  Hi   0x9a
+    391  task_led                   0x080008b1   Gb    1  Code  Hi   0xee
+    392  task_beep                  0x0800099f   Gb    1  Code  Hi   0x290
+    393  task_dht11                 0x08000e3f   Gb    1  Code  Hi   0x2a
+    394  main                       0x08000fb3   Gb    1  Code  Hi   0x32
+    395  xTaskCreate                0x0800144b   Gb    1  Code  Hi   0x64
+    396  vTaskDelete                0x080014af   Gb    1  Code  Hi   0xc4
+    397  xTaskIncrementTick         0x08001573   Gb    1  Code  Hi   0x120
+    398  xTaskResumeAll             0x08001693   Gb    1  Code  Hi   0x13c
+    399  vTaskSuspendAll            0x08001855   Gb    1  Code  Hi   0xa
+    400  xTaskPeriodicDelay         0x0800185f   Gb    1  Code  Hi   0x86
+    401  xTaskDelayUntil            0x080018e5   Gb    1  Code  Hi   0x8a
+    402  vTaskDelay                 0x0800196f   Gb    1  Code  Hi   0x44
+    403  vTaskSwitchContext         0x080019b3   Gb    1  Code  Hi   0x5a
+    404  vTaskSuspend               0x08001a0d   Gb    1  Code  Hi   0xc8
+    405  vTaskResume                0x08001ad5   Gb    1  Code  Hi   0xb4
+    406  vTaskStartScheduler        0x08001beb   Gb    1  Code  Hi   0x86
+    407  vTaskEndScheduler          0x08001c71   Gb    1  Code  Hi   0x36
+    408  xTaskGetTickCount          0x08001ca7   Gb    1  Code  Hi   0x8
+    409  xTaskGetTickCountFromISR   0x08001caf   Gb    1  Code  Hi   0xe
+    410  uxTaskGetNumberOfTasks     0x08001cbd   Gb    1  Code  Hi   0x8
+    411  pcTaskGetName              0x08001cc5   Gb    1  Code  Hi   0x1e
+    412  xTaskCatchUpTicks          0x08001ce3   Gb    1  Code  Hi   0x34
+    413  vTaskPlaceOnEventList      0x08001d17   Gb    1  Code  Hi   0x2c
+    414  vTaskPlaceOnUnorderedEventList
+                                    0x08001d43   Gb    1  Code  Hi   0x60
+    415  xTaskRemoveFromEventList   0x08001da3   Gb    1  Code  Hi   0xd8
+    416  vTaskRemoveFromUnorderedEventList
+                                    0x08001e7b   Gb    1  Code  Hi   0xcc
+    417  vTaskSetTimeOutState       0x08001f47   Gb    1  Code  Hi   0x2e
+    418  vTaskInternalSetTimeOutState
+                                    0x08001f75   Gb    1  Code  Hi   0xe
+    419  xTaskCheckForTimeOut       0x08001f83   Gb    1  Code  Hi   0x90
+    420  vTaskMissedYield           0x08002013   Gb    1  Code  Hi   0x8
+    421  xTaskGetCurrentTaskHandle  0x0800201b   Gb    1  Code  Hi   0x8
+    422  xTaskGetCurrentTaskHandleForCore
+                                    0x08002023   Gb    1  Code  Hi   0x10
+    423  xTaskPriorityInherit       0x08002033   Gb    1  Code  Hi   0xac
+    424  xTaskPriorityDisinherit    0x080020df   Gb    1  Code  Hi   0xb0
+    425  vTaskPriorityDisinheritAfterTimeout
+                                    0x0800218f   Gb    1  Code  Hi   0xba
+    426  uxTaskResetEventItemValue  0x08002249   Gb    1  Code  Hi   0x16
+    427  pvTaskIncrementMutexHeldCount
+                                    0x0800225f   Gb    1  Code  Hi   0x12
+    428  ulTaskGenericNotifyTake    0x08002271   Gb    1  Code  Hi   0x8e
+    429  xTaskGenericNotifyWait     0x080022ff   Gb    1  Code  Hi   0xb8
+    430  xTaskGenericNotify         0x080023b7   Gb    1  Code  Hi   0x132
+    431  xTaskGenericNotifyFromISR  0x080024e9   Gb    1  Code  Hi   0x170
+    432  vTaskGenericNotifyGiveFromISR
+                                    0x08002659   Gb    1  Code  Hi   0x120
+    433  xTaskGenericNotifyStateClear
+                                    0x08002779   Gb    1  Code  Hi   0x50
+    434  ulTaskGenericNotifyValueClear
+                                    0x080027c9   Gb    1  Code  Hi   0x46
+    435  vTaskResetState            0x0800280f   Gb    1  Code  Hi   0x2c
+    436  xQueueGenericReset         0x0800294f   Gb    1  Code  Hi   0xa4
+    437  xQueueGenericCreate        0x080029f3   Gb    1  Code  Hi   0x4e
+    438  xQueueGenericSend          0x08002b17   Gb    1  Code  Hi   0x144
+    439  xQueueCreateMutex          0x08002c5b   Gb    1  Code  Hi   0x24
+    440  xQueueGenericSendFromISR   0x08002c7f   Gb    1  Code  Hi   0xc8
+    441  xQueueGiveFromISR          0x08002d47   Gb    1  Code  Hi   0xae
+    442  xQueueReceive              0x08002e1b   Gb    1  Code  Hi   0x118
+    443  xQueueSemaphoreTake        0x08002f33   Gb    1  Code  Hi   0x14a
+    444  xQueuePeek                 0x0800307d   Gb    1  Code  Hi   0x104
+    445  xQueueReceiveFromISR       0x08003181   Gb    1  Code  Hi   0xb4
+    446  xQueuePeekFromISR          0x08003235   Gb    1  Code  Hi   0x62
+    447  uxQueueMessagesWaiting     0x08003297   Gb    1  Code  Hi   0x24
+    448  uxQueueSpacesAvailable     0x080032bb   Gb    1  Code  Hi   0x28
+    449  uxQueueMessagesWaitingFromISR
+                                    0x080032e3   Gb    1  Code  Hi   0x16
+    450  vQueueDelete               0x080032f9   Gb    1  Code  Hi   0x3e
+    451  uxQueueGetQueueItemSize    0x08003337   Gb    1  Code  Hi   0x4
+    452  uxQueueGetQueueLength      0x0800333b   Gb    1  Code  Hi   0x4
+    453  xQueueIsQueueEmptyFromISR  0x0800333f   Gb    1  Code  Hi   0x1e
+    454  xQueueIsQueueFullFromISR   0x0800335d   Gb    1  Code  Hi   0x22
+    455  vListInitialise            0x0800339d   Gb    1  Code  Hi   0x16
+    456  vListInitialiseItem        0x080033b3   Gb    1  Code  Hi   0x6
+    457  vListInsertEnd             0x080033b9   Gb    1  Code  Hi   0x18
+    458  vListInsert                0x080033d1   Gb    1  Code  Hi   0x30
+    459  uxListRemove               0x08003401   Gb    1  Code  Hi   0x24
+    460  pvPortMalloc               0x08003425   Gb    1  Code  Hi   0x132
+    461  vPortFree                  0x08003557   Gb    1  Code  Hi   0x7a
+    462  xPortGetFreeHeapSize       0x080035d1   Gb    1  Code  Hi   0x6
+    463  xPortGetMinimumEverFreeHeapSize
+                                    0x080035d7   Gb    1  Code  Hi   0x6
+    464  xPortResetHeapMinimumEverFreeHeapSize
+                                    0x080035dd   Gb    1  Code  Hi   0x8
+    465  vPortInitialiseBlocks      0x080035e5   Gb    1  Code  Hi   0x2
+    466  pvPortCalloc               0x080035e7   Gb    1  Code  Hi   0x40
+    467  vPortGetHeapStats          0x08003627   Gb    1  Code  Hi   0x66
+    468  vPortHeapResetState        0x0800368d   Gb    1  Code  Hi   0x10
+    469  pxPortInitialiseStack      0x08003779   Gb    1  Code  Hi   0x20
+    470  vPortSetupTimerInterrupt   0x08003799   Wk    1  Code  Hi   0x14
+    471  xPortStartScheduler        0x080037ad   Gb    1  Code  Hi   0xa6
+    472  vPortEndScheduler          0x08003853   Gb    1  Code  Hi   0x1c
+    473  vPortEnterCritical         0x0800386f   Gb    1  Code  Hi   0x38
+    474  vPortExitCritical          0x080038a7   Gb    1  Code  Hi   0x22
+    475  SysTick_Handler            0x080038c9   Gb    1  Code  Hi   0x28
+    476  vPortValidateInterruptPriority
+                                    0x080038f1   Gb    1  Code  Hi   0x4c
+    477  __aeabi_memcpy             0x08003951   Gb    1  Code  Hi 
+    478  __rt_memcpy                0x08003951   Gb    1  Code  De   0x8a
+    479  _memcpy_lastbytes          0x080039b7   Gb    1  Code  De 
+    480  __aeabi_memclr             0x080039db   Gb    1  Code  Hi 
+    481  __rt_memclr                0x080039db   Gb    1  Code  De   0x44
+    482  _memset                    0x080039df   Gb    1  Code  De 
+    483  __aeabi_memclr4            0x08003a1f   Gb    1  Code  Hi 
+    484  __aeabi_memclr8            0x08003a1f   Gb    1  Code  De 
+    485  __rt_memclr_w              0x08003a1f   Gb    1  Code  De   0x4e
+    486  _memset_w                  0x08003a23   Gb    1  Code  De 
+    487  __use_two_region_memory    0x08003a6d   Gb    1  Code  Hi   0x2
+    488  __rt_heap_escrow$2region   0x08003a6f   Gb    1  Code  De   0x2
+    489  __rt_heap_expand$2region   0x08003a71   Gb    1  Code  De   0x2
+    490  __aeabi_memcpy4            0x08003a73   Gb    1  Code  De 
+    491  __aeabi_memcpy8            0x08003a73   Gb    1  Code  De 
+    492  __rt_memcpy_w              0x08003a73   Gb    1  Code  De   0x64
+    493  _memcpy_lastbytes_aligned  0x08003abb   Gb    1  Code  De 
+    494  __user_setup_stackheap     0x08003ad7   Gb    1  Code  De   0x4a
+    495  exit                       0x08003b21   Gb    1  Code  De   0xc
+    496  __user_libspace            0x08003b2d   Wk    1  Code  De   0x8
+    497  __user_perproc_libspace    0x08003b2d   Wk    1  Code  De 
+    498  __user_perthread_libspace  0x08003b2d   Wk    1  Code  De 
+    499  _sys_exit                  0x08003b35   Gb    1  Code  De   0x8
+    500  __I$use$semihosting        0x08003b41   Gb    1  Code  Hi 
+    501  __use_no_semihosting_swi   0x08003b41   Gb    1  Code  Hi   0x2
+    502  __semihosting_library_function
+                                    0x08003b43   Gb    1  Code  Hi 
+    503  g_rainbow                  0x08003b42   Gb    1  Data  Hi   0x15
+    504  Region$$Table$$Base        0x08003c0c   Gb    1   --   Hi 
+    505  Region$$Table$$Limit       0x08003c2c   Gb    1   --   Hi 
+    506  g_beep_on_state            0x20000000   Gb    2  Data  Hi   0x1
+    507  g_uart_q                   0x20000004   Gb    2  Data  Hi   0x4
+    508  g_key_q                    0x20000008   Gb    2  Data  Hi   0x4
+    509  g_led_q                    0x2000000c   Gb    2  Data  Hi   0x4
+    510  g_beep_q                   0x20000010   Gb    2  Data  Hi   0x4
+    511  g_hw_mutex                 0x20000014   Gb    2  Data  Hi   0x4
+    512  g_print_mutex              0x20000018   Gb    2  Data  Hi   0x4
+    513  pxCurrentTCB               0x20000030   Gb    2  Data  Hi   0x4
+    514  g_task                     0x20000098   Gb    3  Data  Hi   0x14
+    515  __libspace_start           0x20003388   Gb    3  Data  De   0x60
+    516  __temporary_stack_top$libspace
+                                    0x200033e8   Gb    3  Data  De 
+
+
+** Section #12 '.strtab' (SHT_STRTAB)
+    Size   : 8480 bytes
+
+
+** Section #13 '.note' (SHT_NOTE)
+    Size   : 28 bytes (alignment 4)
+
+
+** Section #14 '.comment' (SHT_PROGBITS)
+    Size   : 1916 bytes
+
+
+** Section #15 '.shstrtab' (SHT_STRTAB)
+    Size   : 156 bytes
+
+

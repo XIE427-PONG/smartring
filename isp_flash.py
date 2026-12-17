@@ -18,7 +18,7 @@ import sys
 import time
 import serial
 
-DEFAULT_HEX = r"D:/Demo_Code/Output/sys500_cmd.hex"
+DEFAULT_HEX = r"D:/Demo_Code/Output/freertos_5func.hex"
 DEFAULT_PORT = "COM3"
 BAUD = 115200
 FLASH_BASE = 0x08000000
@@ -208,14 +208,20 @@ def main():
 
         total = len(blocks)
         for i, (addr, chunk) in enumerate(blocks, 1):
-            for attempt in range(3):
+            ok = False
+            for attempt in range(8):
                 if isp.write_block(addr, chunk):
+                    ok = True
                     break
-                time.sleep(0.05)
-            else:
+                time.sleep(0.10)
+                # 连续失步时重新与 bootloader 握手，再重发本块
+                if attempt == 2 or attempt == 5:
+                    isp.sync()
+            if not ok:
                 print("写入失败 @ 0x%08X" % addr)
                 return 3
             print("写入 %2d/%d  0x%08X" % (i, total, addr))
+            time.sleep(0.01)
 
         if not isp.go(FLASH_BASE):
             print("警告: Go 命令未收到 ACK（固件已写入，手动把 BOOT0 拨回 0 再复位即可运行）")
